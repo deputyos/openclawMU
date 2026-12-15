@@ -77,11 +77,11 @@ Tenants can only call these methods. All others are blocked with "method not ava
 | **Agents**            | `agents.list`, `agents.create`, `agents.update`, `agents.delete`, `agents.files.list`, `agents.files.get`, `agents.files.set`                                                    |
 | **Sessions**          | `sessions.list`, `sessions.preview`                                                                                                                                              |
 | **Cron**              | `cron.list`, `cron.add`, `cron.update`, `cron.remove`, `cron.status`, `cron.runs`, `cron.run`                                                                                    |
-| **Skills**            | `skills.status`, `skills.bins`, `skills.install`, `skills.update`                                                                                                                |
-| **Channels**          | `channels.status`, `channels.start`, `channels.stop`, `channels.logout`                                                                                                          |
+| **Skills**            | `skills.status`, `skills.bins`, `skills.update`                                                                                                                                  |
+| **Channels**          | `channels.status` (catalog only, no operator account data)                                                                                                                       |
 | **Voice wake**        | `voicewake.get`, `voicewake.set`                                                                                                                                                 |
 | **Devices**           | `device.pair.list`, `device.pair.approve`, `device.pair.reject`, `device.token.rotate`, `device.token.revoke`                                                                    |
-| **Nodes**             | `node.pair.request`, `node.pair.list`, `node.pair.approve`, `node.pair.reject`, `node.pair.verify`, `node.rename`, `node.list`, `node.describe`, `node.invoke`                   |
+| **Nodes**             | `node.pair.request`, `node.pair.list`, `node.pair.approve`, `node.pair.reject`, `node.pair.verify`, `node.rename`, `node.list`, `node.describe` (own pairing store only)         |
 | **Health**            | `health`                                                                                                                                                                         |
 
 ## Admin-only methods

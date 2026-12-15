@@ -96,14 +96,14 @@ All `skills.*` methods are available to tenants. Skills are installed in `{tenan
 
 ### Channel operations
 
-| Operation         | Default | Admin | Tenant                |
-| ----------------- | ------- | ----- | --------------------- |
-| `channels.status` | Yes     | Yes   | Yes (tenant-isolated) |
-| `channels.start`  | Yes     | Yes   | Yes (tenant-isolated) |
-| `channels.stop`   | Yes     | Yes   | Yes (tenant-isolated) |
-| `channels.logout` | Yes     | Yes   | Yes (tenant-isolated) |
-| `send` (message)  | Yes     | Yes   | **No**                |
-| `chat.send`       | Yes     | Yes   | **No**                |
+| Operation         | Default | Admin | Tenant                         |
+| ----------------- | ------- | ----- | ------------------------------ |
+| `channels.status` | Yes     | Yes   | Catalog only (no account data) |
+| `channels.start`  | Yes     | Yes   | **No**                         |
+| `channels.stop`   | Yes     | Yes   | **No**                         |
+| `channels.logout` | Yes     | Yes   | **No**                         |
+| `send` (message)  | Yes     | Yes   | **No**                         |
+| `chat.send`       | Yes     | Yes   | **No**                         |
 
 Tenants can manage their own channel connections. Direct message sending (`send`, `chat.send`) requires admin scope.
 

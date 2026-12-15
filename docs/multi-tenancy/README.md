@@ -128,7 +128,7 @@ All tenant session keys are prefixed with `tenant:{tenantId}:` to ensure isolati
 
 ## Gateway Methods
 
-### Tenant-Allowed Methods (59 total)
+### Tenant-Allowed Methods (54 total)
 
 Tenants can only call these methods. All others are blocked with "method not available for tenant token".
 
@@ -140,11 +140,11 @@ Tenants can only call these methods. All others are blocked with "method not ava
 | **Agents**            | `agents.list`, `agents.create`, `agents.update`, `agents.delete`, `agents.files.list`, `agents.files.get`, `agents.files.set`                                                    |
 | **Sessions**          | `sessions.list`, `sessions.preview`                                                                                                                                              |
 | **Cron**              | `cron.list`, `cron.add`, `cron.update`, `cron.remove`, `cron.status`, `cron.runs`, `cron.run`                                                                                    |
-| **Skills**            | `skills.status`, `skills.bins`, `skills.install`, `skills.update`                                                                                                                |
-| **Channels**          | `channels.status`, `channels.start`, `channels.stop`, `channels.logout`                                                                                                          |
+| **Skills**            | `skills.status`, `skills.bins`, `skills.update`                                                                                                                                  |
+| **Channels**          | `channels.status` (catalog only, no operator account data)                                                                                                                       |
 | **Voice Wake**        | `voicewake.get`, `voicewake.set`                                                                                                                                                 |
 | **Devices**           | `device.pair.list`, `device.pair.approve`, `device.pair.reject`, `device.token.rotate`, `device.token.revoke`                                                                    |
-| **Nodes**             | `node.pair.request`, `node.pair.list`, `node.pair.approve`, `node.pair.reject`, `node.pair.verify`, `node.rename`, `node.list`, `node.describe`, `node.invoke`                   |
+| **Nodes**             | `node.pair.request`, `node.pair.list`, `node.pair.approve`, `node.pair.reject`, `node.pair.verify`, `node.rename`, `node.list`, `node.describe` (own pairing store only)         |
 | **Health**            | `health`                                                                                                                                                                         |
 
 ### Admin-Only Methods
@@ -301,7 +301,7 @@ Tenants have isolated cron job storage and management with full scheduling suppo
 
 ## Skills & Plugins
 
-Tenants can install and manage skills within their workspace.
+Tenants can manage skill settings within their workspace. Installing skills (`skills.install`) is admin-only, because installers run on the gateway host.
 
 - Skills installed in `{tenantDir}/workspace/`
 - Config overlay allows per-tenant skill settings
@@ -313,7 +313,7 @@ Tenants can install and manage skills within their workspace.
 | ---------------- | ---------------------- | ------ |
 | `skills.status`  | Check skill status     | Tenant |
 | `skills.bins`    | List required binaries | Tenant |
-| `skills.install` | Install skills         | Tenant |
+| `skills.install` | Install skills         | Admin  |
 | `skills.update`  | Update skill settings  | Tenant |
 
 ## Usage Tracking & Quotas
