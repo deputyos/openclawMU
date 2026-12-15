@@ -861,6 +861,12 @@ export function attachGatewayWsMessageHandler(params: {
           snapshot.health = cachedHealth;
           snapshot.stateVersion.health = getHealthVersion();
         }
+        if (authResult.tenantId) {
+          // OPENCLAWMU: presence and health describe the whole gateway (other
+          // clients, channels, sessions); tenants do not receive them.
+          snapshot.presence = [];
+          snapshot.health = {};
+        }
         const helloOk = {
           type: "hello-ok",
           protocol: PROTOCOL_VERSION,

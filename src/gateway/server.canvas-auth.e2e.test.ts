@@ -179,7 +179,7 @@ describe("gateway canvas host auth", () => {
             `http://127.0.0.1:${listener.port}${CANVAS_HOST_PATH}/`,
             {
               headers: {
-                "x-forwarded-for": ipA,
+                "x-forwarded-for": privateIpA,
                 authorization: `Bearer ${tenantToken}`,
               },
             },
@@ -190,13 +190,13 @@ describe("gateway canvas host auth", () => {
             socket: {} as unknown as WebSocket,
             connect: {} as never,
             connId: "tenant-ws",
-            clientIp: ipA,
+            clientIp: privateIpA,
             tenantId,
           });
           const tenantIpStillBlocked = await fetch(
             `http://127.0.0.1:${listener.port}${CANVAS_HOST_PATH}/`,
             {
-              headers: { "x-forwarded-for": ipA },
+              headers: { "x-forwarded-for": privateIpA },
             },
           );
           expect(tenantIpStillBlocked.status).toBe(401);
