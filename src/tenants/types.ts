@@ -147,7 +147,7 @@ export function parseTenantToken(token: string): { tenantId: string; secret: str
   }
   const [, tenantId, ...rest] = parts;
   const secret = rest.join(":");
-  if (!tenantId || !secret) {
+  if (!tenantId || !secret || !isValidTenantId(tenantId)) {
     return null;
   }
   return { tenantId, secret };

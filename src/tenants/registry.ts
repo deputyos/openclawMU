@@ -35,6 +35,41 @@ const TOKEN_BYTES = 32;
 const EMPTY_REGISTRY: TenantRegistry = { version: 1, tenants: {} };
 
 /**
+ * Minimum interval between persisted lastSeenAt updates for one tenant.
+ * Successful logins inside this window do not rewrite the registry.
+ */
+export const TENANT_LAST_SEEN_WRITE_INTERVAL_MS = 5 * 60 * 1000;
+
+/**
+ * Thrown when the registry file exists but cannot be read or parsed.
+ * Callers must fail closed: never treat a broken registry as empty.
+ */
+export class TenantRegistryCorruptError extends Error {
+  constructor(registryPath: string, cause?: unknown) {
+    super(`Tenant registry is unreadable or invalid: ${registryPath}`);
+    this.name = "TenantRegistryCorruptError";
+    if (cause !== undefined) {
+      (this as { cause?: unknown }).cause = cause;
+    }
+  }
+}
+
+/**
+ * Own-property lookup so that names such as "constructor" never resolve
+ * to Object.prototype members.
+ */
+function getOwnEntry(registry: TenantRegistry, tenantId: string): TenantEntry | undefined {
+  if (!Object.hasOwn(registry.tenants, tenantId)) {
+    return undefined;
+  }
+  const entry = registry.tenants[tenantId];
+  if (!entry || typeof entry !== "object" || typeof entry.tokenHash !== "string") {
+    return undefined;
+  }
+  return entry;
+}
+
+/**
  * Generates a cryptographically secure random token.
  */
 function generateToken(): string {
@@ -60,39 +95,67 @@ function safeEqualHash(a: string, b: string): boolean {
 
 /**
  * Loads the tenant registry from disk.
- * Returns empty registry if file doesn't exist.
+ * Returns an empty registry only if the file does not exist.
+ * @throws TenantRegistryCorruptError if the file exists but is unreadable or invalid
  */
 export function loadTenantRegistry(env: NodeJS.ProcessEnv = process.env): TenantRegistry {
   const registryPath = resolveTenantRegistryPath(env);
+  let raw: string;
   try {
-    if (!fs.existsSync(registryPath)) {
-      return { ...EMPTY_REGISTRY };
+    raw = fs.readFileSync(registryPath, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return { version: EMPTY_REGISTRY.version, tenants: {} };
     }
-    const raw = fs.readFileSync(registryPath, "utf8");
-    const parsed = JSON.parse(raw) as TenantRegistry;
-    if (parsed?.version !== 1 || typeof parsed.tenants !== "object") {
-      return { ...EMPTY_REGISTRY };
-    }
-    return parsed;
-  } catch {
-    return { ...EMPTY_REGISTRY };
+    throw new TenantRegistryCorruptError(registryPath, err);
   }
+  let parsed: TenantRegistry;
+  try {
+    parsed = JSON.parse(raw) as TenantRegistry;
+  } catch (err) {
+    throw new TenantRegistryCorruptError(registryPath, err);
+  }
+  if (
+    parsed?.version !== 1 ||
+    !parsed.tenants ||
+    typeof parsed.tenants !== "object" ||
+    Array.isArray(parsed.tenants)
+  ) {
+    throw new TenantRegistryCorruptError(registryPath);
+  }
+  return parsed;
 }
 
 /**
- * Saves the tenant registry to disk.
+ * Saves the tenant registry to disk atomically (temp file + rename), so a
+ * concurrent reader never sees a partly written file.
  */
 export function saveTenantRegistry(
   registry: TenantRegistry,
   env: NodeJS.ProcessEnv = process.env,
 ): void {
   const registryPath = resolveTenantRegistryPath(env);
-  fs.mkdirSync(path.dirname(registryPath), { recursive: true });
-  fs.writeFileSync(registryPath, `${JSON.stringify(registry, null, 2)}\n`, { mode: 0o600 });
+  const dir = path.dirname(registryPath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = path.join(
+    dir,
+    `.${path.basename(registryPath)}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`,
+  );
   try {
-    fs.chmodSync(registryPath, 0o600);
-  } catch {
-    // best-effort
+    fs.writeFileSync(tmpPath, `${JSON.stringify(registry, null, 2)}\n`, { mode: 0o600 });
+    try {
+      fs.chmodSync(tmpPath, 0o600);
+    } catch {
+      // best-effort
+    }
+    fs.renameSync(tmpPath, registryPath);
+  } catch (err) {
+    try {
+      fs.rmSync(tmpPath, { force: true });
+    } catch {
+      // ignore cleanup failure
+    }
+    throw err;
   }
 }
 
@@ -133,7 +196,7 @@ export function createTenant(
   }
 
   const registry = loadTenantRegistry(env);
-  if (registry.tenants[tenantId]) {
+  if (Object.hasOwn(registry.tenants, tenantId)) {
     throw new Error(`Tenant already exists: "${tenantId}"`);
   }
 
@@ -168,7 +231,7 @@ export function removeTenant(
   env: NodeJS.ProcessEnv = process.env,
 ): void {
   const registry = loadTenantRegistry(env);
-  if (!registry.tenants[tenantId]) {
+  if (!getOwnEntry(registry, tenantId)) {
     throw new Error(`Tenant not found: "${tenantId}"`);
   }
 
@@ -192,7 +255,7 @@ export function rotateTenantToken(
   env: NodeJS.ProcessEnv = process.env,
 ): { tenantId: TenantId; token: string } {
   const registry = loadTenantRegistry(env);
-  const entry = registry.tenants[tenantId];
+  const entry = getOwnEntry(registry, tenantId);
   if (!entry) {
     throw new Error(`Tenant not found: "${tenantId}"`);
   }
@@ -209,11 +272,13 @@ export function rotateTenantToken(
 
 /**
  * Validates a tenant token and returns the tenant context if valid.
- * Updates lastSeenAt on successful validation.
+ * Persists lastSeenAt at most once per TENANT_LAST_SEEN_WRITE_INTERVAL_MS per tenant.
+ * Returns null (fails closed) if the registry cannot be read.
  */
 export function validateTenantToken(
   token: string,
   env: NodeJS.ProcessEnv = process.env,
+  now: number = Date.now(),
 ): TenantContext | null {
   const parsed = parseTenantToken(token);
   if (!parsed) {
@@ -221,8 +286,13 @@ export function validateTenantToken(
   }
 
   const { tenantId, secret } = parsed;
-  const registry = loadTenantRegistry(env);
-  const entry = registry.tenants[tenantId];
+  let registry: TenantRegistry;
+  try {
+    registry = loadTenantRegistry(env);
+  } catch {
+    return null;
+  }
+  const entry = getOwnEntry(registry, tenantId);
   if (!entry) {
     return null;
   }
@@ -236,17 +306,43 @@ export function validateTenantToken(
     return null;
   }
 
-  // Update lastSeenAt
-  entry.lastSeenAt = new Date().toISOString();
-  saveTenantRegistry(registry, env);
+  const previousSeen = entry.lastSeenAt ? Date.parse(entry.lastSeenAt) : Number.NaN;
+  let lastSeenAt = entry.lastSeenAt;
+  if (!Number.isFinite(previousSeen) || now - previousSeen >= TENANT_LAST_SEEN_WRITE_INTERVAL_MS) {
+    lastSeenAt = new Date(now).toISOString();
+    recordTenantLastSeen(tenantId, entry.tokenHash, lastSeenAt, env);
+  }
 
   return {
     tenantId,
     tokenHash: entry.tokenHash,
     stateDir: resolveTenantStateDir(tenantId, env),
     createdAt: entry.createdAt,
-    lastSeenAt: entry.lastSeenAt,
+    lastSeenAt,
   };
+}
+
+/**
+ * Re-reads the registry and updates only lastSeenAt, and only if the token
+ * hash is unchanged, so a login never undoes a concurrent rotate or removal.
+ */
+function recordTenantLastSeen(
+  tenantId: TenantId,
+  tokenHash: string,
+  lastSeenAt: string,
+  env: NodeJS.ProcessEnv,
+): void {
+  try {
+    const fresh = loadTenantRegistry(env);
+    const entry = getOwnEntry(fresh, tenantId);
+    if (!entry || entry.tokenHash !== tokenHash) {
+      return;
+    }
+    entry.lastSeenAt = lastSeenAt;
+    saveTenantRegistry(fresh, env);
+  } catch {
+    // lastSeenAt is informational; never fail auth because of it
+  }
 }
 
 /**
@@ -258,7 +354,7 @@ export function getTenant(
   env: NodeJS.ProcessEnv = process.env,
 ): TenantEntry | null {
   const registry = loadTenantRegistry(env);
-  return registry.tenants[tenantId] ?? null;
+  return getOwnEntry(registry, tenantId) ?? null;
 }
 
 /**
@@ -278,7 +374,7 @@ export function updateTenant(
   env: NodeJS.ProcessEnv = process.env,
 ): void {
   const registry = loadTenantRegistry(env);
-  const entry = registry.tenants[tenantId];
+  const entry = getOwnEntry(registry, tenantId);
   if (!entry) {
     throw new Error(`Tenant not found: "${tenantId}"`);
   }
@@ -301,5 +397,5 @@ export function updateTenant(
  */
 export function tenantExists(tenantId: TenantId, env: NodeJS.ProcessEnv = process.env): boolean {
   const registry = loadTenantRegistry(env);
-  return tenantId in registry.tenants;
+  return getOwnEntry(registry, tenantId) !== undefined;
 }

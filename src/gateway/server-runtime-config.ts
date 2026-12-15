@@ -4,6 +4,7 @@ import type {
   GatewayTailscaleConfig,
   loadConfig,
 } from "../config/config.js";
+import { isTenantModeEnabled } from "../tenants/mode.js";
 import {
   assertGatewayAuthConfigured,
   type ResolvedGatewayAuth,
@@ -74,6 +75,7 @@ export async function resolveGatewayRuntimeConfig(params: {
     authConfig,
     env: process.env,
     tailscaleMode,
+    multiTenant: isTenantModeEnabled(params.cfg),
   });
   const authMode: ResolvedGatewayAuth["mode"] = resolvedAuth.mode;
   const hasToken = typeof resolvedAuth.token === "string" && resolvedAuth.token.trim().length > 0;

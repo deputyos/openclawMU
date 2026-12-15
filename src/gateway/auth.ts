@@ -9,6 +9,7 @@ import { safeEqualSecret } from "../security/secret-equal.js";
 import { validateTenantToken, parseTenantToken } from "../tenants/index.js";
 import {
   AUTH_RATE_LIMIT_SCOPE_SHARED_SECRET,
+  AUTH_RATE_LIMIT_SCOPE_TENANT_TOKEN,
   type AuthRateLimiter,
   type RateLimitCheckResult,
 } from "./auth-rate-limit.js";
@@ -28,6 +29,11 @@ export type ResolvedGatewayAuth = {
   password?: string;
   allowTailscale: boolean;
   trustedProxy?: GatewayTrustedProxyConfig;
+  /**
+   * OPENCLAWMU: accept tenant tokens. Only true when the operator set
+   * `gateway.multiTenant: true`; tenant tokens are refused otherwise.
+   */
+  multiTenant?: boolean;
 };
 
 export type GatewayAuthResult = {
@@ -190,6 +196,8 @@ export function resolveGatewayAuth(params: {
   authConfig?: GatewayAuthConfig | null;
   env?: NodeJS.ProcessEnv;
   tailscaleMode?: GatewayTailscaleMode;
+  /** OPENCLAWMU: value of `gateway.multiTenant`; tenant tokens need an explicit `true`. */
+  multiTenant?: boolean;
 }): ResolvedGatewayAuth {
   const authConfig = params.authConfig ?? {};
   const env = params.env ?? process.env;
@@ -218,6 +226,7 @@ export function resolveGatewayAuth(params: {
     password,
     allowTailscale,
     trustedProxy,
+    multiTenant: params.multiTenant === true,
   };
 }
 
@@ -307,11 +316,27 @@ export async function authorizeGatewayConnect(params: {
   const tailscaleWhois = params.tailscaleWhois ?? readTailscaleWhoisIdentity;
   const localDirect = isLocalDirectRequest(req, trustedProxies);
 
-  // OPENCLAWMU ADDITION: multi-tenant auth path.
-  // Try tenant token authentication first (format: "tenant:{tenantId}:{token}")
-  if (connectAuth?.token && parseTenantToken(connectAuth.token)) {
+  // OPENCLAWMU ADDITION: multi-tenant auth path (format: "tenant:{tenantId}:{token}").
+  // Only active when the operator opted in with gateway.multiTenant: true.
+  // Otherwise a tenant-shaped token is treated like any other credential below.
+  if (auth.multiTenant === true && connectAuth?.token && parseTenantToken(connectAuth.token)) {
+    const tenantLimiter = params.rateLimiter;
+    const tenantIp =
+      params.clientIp ?? resolveRequestClientIp(req, trustedProxies) ?? req?.socket?.remoteAddress;
+    if (tenantLimiter) {
+      const rlCheck = tenantLimiter.check(tenantIp, AUTH_RATE_LIMIT_SCOPE_TENANT_TOKEN);
+      if (!rlCheck.allowed) {
+        return {
+          ok: false,
+          reason: "rate_limited",
+          rateLimited: true,
+          retryAfterMs: rlCheck.retryAfterMs,
+        };
+      }
+    }
     const tenantContext = validateTenantToken(connectAuth.token);
     if (tenantContext) {
+      tenantLimiter?.reset(tenantIp, AUTH_RATE_LIMIT_SCOPE_TENANT_TOKEN);
       return {
         ok: true,
         method: "tenant-token",
@@ -319,6 +344,7 @@ export async function authorizeGatewayConnect(params: {
         user: `tenant:${tenantContext.tenantId}`,
       };
     }
+    tenantLimiter?.recordFailure(tenantIp, AUTH_RATE_LIMIT_SCOPE_TENANT_TOKEN);
     return { ok: false, reason: "tenant_token_invalid" };
   }
 

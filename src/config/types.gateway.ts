@@ -319,7 +319,9 @@ export type GatewayConfig = {
    */
   controlPlaneToken?: string;
   /**
-   * Enable multi-tenant mode for tenant isolation.
+   * OPENCLAWMU: accept tenant tokens and run tenant schedulers.
+   * Default false: tenant tokens are refused unless this is explicitly true.
+   * Deprecated in-gateway tenant mode; suitable for trusted tenants only.
    */
   multiTenant?: boolean;
 };

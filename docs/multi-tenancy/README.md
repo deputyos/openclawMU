@@ -49,6 +49,8 @@ This outputs a tenant token in the format `tenant:demo:xxxxx`.
 
 ### Connect as a Tenant
 
+Tenant tokens are refused unless `gateway.multiTenant: true` is set (see [Configuration](#configuration)).
+
 ```bash
 # Using environment variable
 OPENCLAW_GATEWAY_TOKEN="tenant:demo:xxxxx" openclaw chat
@@ -77,18 +79,20 @@ openclaw tenants remove demo --force --delete-data
 
 ## Configuration
 
-Multi-tenancy is enabled automatically when tenant tokens are used. No additional configuration is required.
-
-### Optional Settings
+In-gateway tenant mode is **off by default**. Tenant tokens are refused, and tenant cron schedulers are not started, unless you opt in explicitly:
 
 ```json5
 {
   gateway: {
-    multiTenant: true, // Enable multi-tenancy (default: auto)
+    multiTenant: true, // Required for tenant tokens (default: false)
     controlPlaneToken: "secret-token", // For internal HTTP API
   },
 }
 ```
+
+When `multiTenant` is `true` the gateway logs a warning at startup. In-gateway tenant mode is deprecated, and its isolation is not strong enough for untrusted tenants: only issue tenant tokens to people you trust with this gateway and its host, or run one gateway per tenant. If the tenant registry has entries but `multiTenant` is not `true`, the gateway logs a notice and refuses their tokens.
+
+Failed tenant token attempts are rate limited per client IP, like other gateway credentials. If `tenants.json` cannot be parsed, tenant tokens are refused and tenant commands fail with an error; the file is never treated as empty.
 
 ## Data Isolation
 

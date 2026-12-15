@@ -36,6 +36,8 @@ export interface RateLimitConfig {
 export const AUTH_RATE_LIMIT_SCOPE_DEFAULT = "default";
 export const AUTH_RATE_LIMIT_SCOPE_SHARED_SECRET = "shared-secret";
 export const AUTH_RATE_LIMIT_SCOPE_DEVICE_TOKEN = "device-token";
+/** OPENCLAWMU: separate scope for tenant token attempts. */
+export const AUTH_RATE_LIMIT_SCOPE_TENANT_TOKEN = "tenant-token";
 
 export interface RateLimitEntry {
   /** Timestamps (epoch ms) of recent failed attempts inside the window. */

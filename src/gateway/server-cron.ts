@@ -17,6 +17,7 @@ import { enqueueSystemEvent } from "../infra/system-events.js";
 import { getChildLogger } from "../logging.js";
 import { normalizeAgentId } from "../routing/session-key.js";
 import { defaultRuntime } from "../runtime.js";
+import { isTenantModeEnabled } from "../tenants/mode.js";
 
 export type GatewayCronState = {
   cron: CronService;
@@ -150,6 +151,7 @@ export function buildMultiTenantCronManager(params: {
     globalService,
     globalStorePath: storePath,
     cronEnabled,
+    tenantsEnabled: isTenantModeEnabled(params.cfg),
     deps: params.deps,
     broadcast: params.broadcast,
   });
