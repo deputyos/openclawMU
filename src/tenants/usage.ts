@@ -38,31 +38,32 @@ const execAsync = promisify(exec);
 // ============================================================================
 
 /**
- * Gets the current period string (YYYY-MM).
+ * Gets the current period string (YYYY-MM) in UTC.
  */
-export function getCurrentPeriod(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
+export function getCurrentPeriod(now: Date = new Date()): string {
+  const year = now.getUTCFullYear();
+  const month = String(now.getUTCMonth() + 1).padStart(2, "0");
   return `${year}-${month}`;
 }
 
 /**
  * Calculates the quota reset timestamp (first of next month at midnight UTC).
  */
-export function getQuotaResetTimestamp(): number {
-  const now = new Date();
-  const nextMonth = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 1, 0, 0, 0));
+export function getQuotaResetTimestamp(now: Date = new Date()): number {
+  const nextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0));
   return nextMonth.getTime();
 }
 
 /**
  * Creates an empty usage snapshot for a tenant.
  */
-export function createEmptyUsageSnapshot(tenantId: TenantId): TenantUsageSnapshot {
+export function createEmptyUsageSnapshot(
+  tenantId: TenantId,
+  now: Date = new Date(),
+): TenantUsageSnapshot {
   return {
     tenantId,
-    period: getCurrentPeriod(),
+    period: getCurrentPeriod(now),
     totalTokens: 0,
     inputTokens: 0,
     outputTokens: 0,
@@ -81,8 +82,8 @@ export function createEmptyUsageSnapshot(tenantId: TenantId): TenantUsageSnapsho
     requestsThisHour: 0,
     sandboxCpuSeconds: 0,
     sandboxPeakMemoryMB: 0,
-    updatedAt: Date.now(),
-    quotaResetAt: getQuotaResetTimestamp(),
+    updatedAt: now.getTime(),
+    quotaResetAt: getQuotaResetTimestamp(now),
   };
 }
 
