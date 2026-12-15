@@ -37,6 +37,64 @@ const SYSTEM_RO_BINDS = [
   { src: "/etc/ca-certificates", dest: "/etc/ca-certificates", optional: true },
 ];
 
+/** PATH used for the host-side bwrap process and as the sandbox default. */
+export const BWRAP_SAFE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+
+/**
+ * Host environment variables that may be passed to the host-side bwrap (or
+ * systemd-run) process. They never reach the sandbox, because buildBwrapArgs
+ * always emits --clearenv. Everything else in the gateway's environment
+ * (API keys, tokens, cloud credentials, loader variables) is dropped.
+ */
+const BWRAP_HOST_ENV_PASSTHROUGH = ["XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"] as const;
+
+const ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * Builds the minimal environment for the host-side bwrap process.
+ * Never derived from caller input.
+ */
+export function buildBwrapHostEnv(
+  hostEnv: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
+  const env: Record<string, string> = { PATH: BWRAP_SAFE_PATH };
+  for (const key of BWRAP_HOST_ENV_PASSTHROUGH) {
+    const value = hostEnv[key];
+    if (typeof value === "string" && value.length > 0) {
+      env[key] = value;
+    }
+  }
+  return env;
+}
+
+/**
+ * Builds the environment for the sandboxed process: fixed defaults, then
+ * config.env, then per-call extras. Passed to bwrap with --setenv after
+ * --clearenv, so the sandbox sees exactly this and nothing from the host.
+ */
+export function buildBwrapSandboxEnv(
+  config: Pick<SandboxBwrapConfig, "workdir" | "env">,
+  extra?: Record<string, string>,
+): Record<string, string> {
+  const env: Record<string, string> = {
+    HOME: config.workdir,
+    USER: "user",
+    PATH: BWRAP_SAFE_PATH,
+    TERM: "xterm-256color",
+    ...config.env,
+    ...extra,
+  };
+  for (const [key, value] of Object.entries(env)) {
+    if (!ENV_NAME_PATTERN.test(key)) {
+      throw new Error(`Invalid sandbox environment variable name: ${JSON.stringify(key)}`);
+    }
+    if (typeof value !== "string" || value.includes("\0")) {
+      throw new Error(`Invalid sandbox environment variable value for ${key}`);
+    }
+  }
+  return env;
+}
+
 /**
  * Checks if bwrap is available on the system.
  */
@@ -88,9 +146,19 @@ export function buildBwrapArgs(params: {
   workspaceDir: string;
   tenantStateDir?: string;
   readOnlyWorkspace?: boolean;
+  /** Extra variables for the sandboxed process, on top of config.env. */
+  env?: Record<string, string>;
 }): string[] {
   const { config, workspaceDir, tenantStateDir, readOnlyWorkspace } = params;
   const args: string[] = [];
+
+  // Environment: start the sandboxed process from an empty environment and set
+  // only the variables we choose. Without --clearenv, bwrap passes its own
+  // (host) environment through to the sandbox.
+  args.push("--clearenv");
+  for (const [key, value] of Object.entries(buildBwrapSandboxEnv(config, params.env))) {
+    args.push("--setenv", key, value);
+  }
 
   // Namespace unsharing
   if (config.unshareUser) {
@@ -188,6 +256,7 @@ export async function execBwrap(options: BwrapExecOptions): Promise<BwrapExecRes
     config,
     workspaceDir: options.workspaceDir,
     tenantStateDir: options.tenantStateDir,
+    env: options.env,
   });
 
   // Add command separator and command
@@ -195,14 +264,7 @@ export async function execBwrap(options: BwrapExecOptions): Promise<BwrapExecRes
   bwrapArgs.push(...options.command);
 
   return new Promise((resolve, reject) => {
-    const env: Record<string, string> = {
-      HOME: config.workdir,
-      USER: "user",
-      PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-      TERM: "xterm-256color",
-      ...config.env,
-      ...options.env,
-    };
+    const env = buildBwrapHostEnv();
 
     const child = spawn(config.binary, bwrapArgs, {
       stdio: ["ignore", "pipe", "pipe"],
@@ -284,20 +346,14 @@ export function spawnBwrap(params: {
     workspaceDir: params.workspaceDir,
     tenantStateDir: params.tenantStateDir,
     readOnlyWorkspace: params.readOnlyWorkspace,
+    env: params.env,
   });
 
   // Add command separator and command
   bwrapArgs.push("--");
   bwrapArgs.push(...params.command);
 
-  const env: Record<string, string> = {
-    HOME: config.workdir,
-    USER: "user",
-    PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-    TERM: "xterm-256color",
-    ...config.env,
-    ...params.env,
-  };
+  const env = buildBwrapHostEnv();
 
   return spawn(config.binary, bwrapArgs, {
     stdio: ["pipe", "pipe", "pipe"],
@@ -442,6 +498,7 @@ export async function execBwrapWithLimits(
     config,
     workspaceDir: options.workspaceDir,
     tenantStateDir: options.tenantStateDir,
+    env: options.env,
   });
   bwrapArgs.push("--");
   bwrapArgs.push(...options.command);
@@ -462,14 +519,7 @@ export async function execBwrapWithLimits(
   }
 
   return new Promise((resolve, reject) => {
-    const env: Record<string, string> = {
-      HOME: config.workdir,
-      USER: "user",
-      PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-      TERM: "xterm-256color",
-      ...config.env,
-      ...options.env,
-    };
+    const env = buildBwrapHostEnv();
 
     const child = spawn(finalCommand, finalArgs, {
       stdio: ["ignore", "pipe", "pipe"],
@@ -557,18 +607,12 @@ export async function spawnBwrapWithLimits(params: {
     workspaceDir: params.workspaceDir,
     tenantStateDir: params.tenantStateDir,
     readOnlyWorkspace: params.readOnlyWorkspace,
+    env: params.env,
   });
   bwrapArgs.push("--");
   bwrapArgs.push(...params.command);
 
-  const env: Record<string, string> = {
-    HOME: config.workdir,
-    USER: "user",
-    PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-    TERM: "xterm-256color",
-    ...config.env,
-    ...params.env,
-  };
+  const env = buildBwrapHostEnv();
 
   // Check if systemd-run is available
   const hasSystemdRun = await isSystemdRunAvailable();

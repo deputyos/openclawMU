@@ -62,6 +62,67 @@ function startCleanupInterval() {
   }, 60_000); // Check every minute
 }
 
+/** Shells a terminal may start (resolved inside the sandbox). */
+export const TERMINAL_ALLOWED_SHELLS: ReadonlySet<string> = new Set([
+  "/bin/bash",
+  "/bin/sh",
+  "/usr/bin/bash",
+  "/usr/bin/sh",
+]);
+
+/** Environment variables a caller may set for the sandboxed shell. */
+const TERMINAL_ALLOWED_ENV_KEYS: ReadonlySet<string> = new Set([
+  "TERM",
+  "COLORTERM",
+  "LANG",
+  "LANGUAGE",
+]);
+const TERMINAL_ALLOWED_ENV_PREFIX = "LC_";
+const TERMINAL_ENV_KEY_PATTERN = /^[A-Z_][A-Z0-9_]*$/;
+const TERMINAL_ENV_VALUE_MAX = 256;
+
+/**
+ * Validates terminal.spawn shell and env parameters.
+ * Only allow-listed shells and environment variable names are accepted; the
+ * env values are only ever applied inside the sandbox.
+ */
+export function validateTerminalSpawnParams(params: {
+  shell?: unknown;
+  env?: unknown;
+}): { ok: true; shell: string; env: Record<string, string> } | { ok: false; error: string } {
+  const shell = params.shell ?? "/bin/bash";
+  if (typeof shell !== "string" || !TERMINAL_ALLOWED_SHELLS.has(shell)) {
+    return {
+      ok: false,
+      error: `shell not allowed; use one of: ${[...TERMINAL_ALLOWED_SHELLS].join(", ")}`,
+    };
+  }
+  const env: Record<string, string> = {};
+  if (params.env !== undefined && params.env !== null) {
+    if (typeof params.env !== "object" || Array.isArray(params.env)) {
+      return { ok: false, error: "env must be an object of strings" };
+    }
+    for (const [key, value] of Object.entries(params.env as Record<string, unknown>)) {
+      const allowed =
+        TERMINAL_ENV_KEY_PATTERN.test(key) &&
+        (TERMINAL_ALLOWED_ENV_KEYS.has(key) || key.startsWith(TERMINAL_ALLOWED_ENV_PREFIX));
+      if (!allowed) {
+        return { ok: false, error: `env variable not allowed: ${key}` };
+      }
+      if (
+        typeof value !== "string" ||
+        value.length > TERMINAL_ENV_VALUE_MAX ||
+        // oxlint-disable-next-line no-control-regex
+        /[\u0000-\u001f\u007f]/.test(value)
+      ) {
+        return { ok: false, error: `invalid value for env variable: ${key}` };
+      }
+      env[key] = value;
+    }
+  }
+  return { ok: true, shell, env };
+}
+
 /**
  * Gets the tenant ID from the client connection.
  */
@@ -104,13 +165,18 @@ export const terminalMethods: GatewayRequestHandlers = {
     const params = opts.params as {
       cols?: number;
       rows?: number;
-      shell?: string;
-      env?: Record<string, string>;
+      shell?: unknown;
+      env?: unknown;
     };
 
     const cols = typeof params.cols === "number" ? Math.max(10, Math.min(500, params.cols)) : 80;
     const rows = typeof params.rows === "number" ? Math.max(5, Math.min(200, params.rows)) : 24;
-    const shell = params.shell ?? "/bin/bash";
+    const validated = validateTerminalSpawnParams(params);
+    if (!validated.ok) {
+      opts.respond(false, undefined, errorShape(ErrorCodes.INVALID_REQUEST, validated.error));
+      return;
+    }
+    const { shell, env } = validated;
 
     try {
       const pty = await spawnBwrapPtyAuto({
@@ -118,7 +184,7 @@ export const terminalMethods: GatewayRequestHandlers = {
         shell,
         cols,
         rows,
-        env: params.env,
+        env,
       });
 
       const terminalId = crypto.randomUUID();
