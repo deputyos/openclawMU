@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { CronJob, CronJobCreate, CronJobPatch, CronStoreFile } from "../../cron/types.js";
 import type { GatewayRequestHandlers, GatewayRequestHandlerOptions } from "./types.js";
+import { withoutTenantDelivery } from "../../cron/multi-tenant-manager.js";
 import { normalizeCronJobCreate, normalizeCronJobPatch } from "../../cron/normalize.js";
 import { readCronRunLogEntries, resolveCronRunLogPath } from "../../cron/run-log.js";
 import { loadCronStore, saveCronStore } from "../../cron/store.js";
@@ -218,8 +219,10 @@ export const cronHandlers: GatewayRequestHandlers = {
     const tenantId = getTenantId(opts);
     if (tenantId) {
       // Tenant-specific: add to tenant cron store
+      // Tenants have no channel accounts of their own: tenant jobs never
+      // deliver through the gateway's channels (also enforced at run time).
+      const job = withoutTenantDelivery(createCronJob(jobCreate));
       const store = await loadTenantCronJobs(tenantId);
-      const job = createCronJob(jobCreate);
       store.jobs.push(job);
       await saveTenantCronJobs(tenantId, store);
       respond(true, job, undefined);
@@ -285,7 +288,7 @@ export const cronHandlers: GatewayRequestHandlers = {
         );
         return;
       }
-      const updated = patchCronJob(store.jobs[jobIndex], patch);
+      const updated = withoutTenantDelivery(patchCronJob(store.jobs[jobIndex], patch));
       store.jobs[jobIndex] = updated;
       await saveTenantCronJobs(tenantId, store);
       respond(true, updated, undefined);

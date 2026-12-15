@@ -58,9 +58,9 @@ This document explicitly maps the differences between default (single-operator) 
 
 **Tenant Capabilities:**
 
-- `config.get` returns the merged config (base + tenant overlay)
+- `config.get` returns only the tenant's overlay, not the operator's config
 - `config.set/patch` write to the tenant's overlay at `{tenantDir}/openclaw.json`
-- Admin-only keys (gateway, providers, meta) are filtered from tenant writes
+- Tenants can only set an allow-list of keys: `agents.list[]` entries (`id`, `default`, `name`, `model`, `skills`, `identity`, `humanDelay`) and `skills.entries.<key>` (`enabled`, `apiKey`, `config`). Anything else (for example `tools`, `env`, `plugins`, `hooks`, `channels`, `agents.defaults`, an agent's `workspace` or `agentDir`, or a skill's `env`) is refused by `config.set`/`config.patch` with an error naming the key.
 - Tenants cannot trigger gateway restarts via config changes
 
 ### 3. Agent Management
