@@ -72,6 +72,9 @@ export {
 export type { BackupConfig, BackupInfo, BackupResult, RestoreResult } from "./backup.js";
 
 export {
+  DEFAULT_TENANT_BACKUP_PREFIX,
+  resolveTenantBackupKeyPrefix,
+  isTenantBackupKey,
   backupTenantToS3,
   restoreTenantFromS3,
   listTenantBackups,
