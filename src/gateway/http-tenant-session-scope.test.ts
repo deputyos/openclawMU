@@ -67,7 +67,7 @@ function createResponse(): {
   };
 }
 
-describe("HTTP tenant session scoping", () => {
+describe("HTTP agent-run endpoints refuse tenant tokens", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(authorizeGatewayConnect).mockResolvedValue({
@@ -78,7 +78,43 @@ describe("HTTP tenant session scoping", () => {
     vi.mocked(agentCommand).mockResolvedValue({ payloads: [{ text: "ok" }] } as never);
   });
 
-  it("scopes OpenAI chat completions session keys to authenticated tenant", async () => {
+  it.each([
+    {
+      name: "OpenAI chat completions",
+      pathname: "/v1/chat/completions",
+      body: { model: "openclaw:beta", messages: [{ role: "user", content: "hello" }] },
+      handler: handleOpenAiHttpRequest,
+    },
+    {
+      name: "OpenResponses",
+      pathname: "/v1/responses",
+      body: { model: "openclaw:beta", input: "hello" },
+      handler: handleOpenResponsesHttpRequest,
+    },
+  ])("refuses tenant-token auth on $name without starting a run", async (tc) => {
+    vi.mocked(readJsonBodyOrError).mockResolvedValue(tc.body);
+    for (const sessionKey of [
+      "agent:beta:openai:custom",
+      "tenant:tenant-a:agent:beta:openai:custom",
+      "tenant:other:agent:beta:openai:custom",
+    ]) {
+      const req = createRequest({ pathname: tc.pathname, sessionKey });
+      const { res, read } = createResponse();
+
+      const handled = await tc.handler(req, res, {
+        auth: { mode: "token", token: "secret", allowTailscale: false },
+      });
+
+      expect(handled).toBe(true);
+      expect(res.statusCode).toBe(403);
+      expect((read().error as { type?: string } | undefined)?.type).toBe("forbidden");
+    }
+    expect(vi.mocked(readJsonBodyOrError)).not.toHaveBeenCalled();
+    expect(vi.mocked(agentCommand)).not.toHaveBeenCalled();
+  });
+
+  it("still serves operator token auth", async () => {
+    vi.mocked(authorizeGatewayConnect).mockResolvedValue({ ok: true, method: "token" });
     vi.mocked(readJsonBodyOrError).mockResolvedValue({
       model: "openclaw:beta",
       messages: [{ role: "user", content: "hello" }],
@@ -95,53 +131,6 @@ describe("HTTP tenant session scoping", () => {
 
     expect(handled).toBe(true);
     expect(res.statusCode).toBe(200);
-    const [opts] = vi.mocked(agentCommand).mock.calls[0] ?? [];
-    expect((opts as { sessionKey?: string } | undefined)?.sessionKey).toBe(
-      "tenant:tenant-a:agent:beta:openai:custom",
-    );
-  });
-
-  it("rejects mismatched tenant key for OpenAI chat completions", async () => {
-    vi.mocked(readJsonBodyOrError).mockResolvedValue({
-      model: "openclaw:beta",
-      messages: [{ role: "user", content: "hello" }],
-    });
-    const req = createRequest({
-      pathname: "/v1/chat/completions",
-      sessionKey: "tenant:other:agent:beta:openai:custom",
-    });
-    const { res, read } = createResponse();
-
-    const handled = await handleOpenAiHttpRequest(req, res, {
-      auth: { mode: "token", token: "secret", allowTailscale: false },
-    });
-
-    expect(handled).toBe(true);
-    expect(res.statusCode).toBe(403);
-    expect((read().error as { type?: string } | undefined)?.type).toBe("forbidden");
-    expect(vi.mocked(agentCommand)).not.toHaveBeenCalled();
-  });
-
-  it("scopes OpenResponses session keys to authenticated tenant", async () => {
-    vi.mocked(readJsonBodyOrError).mockResolvedValue({
-      model: "openclaw:beta",
-      input: "hello",
-    });
-    const req = createRequest({
-      pathname: "/v1/responses",
-      sessionKey: "agent:beta:openresponses:custom",
-    });
-    const { res } = createResponse();
-
-    const handled = await handleOpenResponsesHttpRequest(req, res, {
-      auth: { mode: "token", token: "secret", allowTailscale: false },
-    });
-
-    expect(handled).toBe(true);
-    expect(res.statusCode).toBe(200);
-    const [opts] = vi.mocked(agentCommand).mock.calls[0] ?? [];
-    expect((opts as { sessionKey?: string } | undefined)?.sessionKey).toBe(
-      "tenant:tenant-a:agent:beta:openresponses:custom",
-    );
+    expect(vi.mocked(agentCommand)).toHaveBeenCalledTimes(1);
   });
 });

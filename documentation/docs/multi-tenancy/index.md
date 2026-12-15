@@ -27,8 +27,8 @@ OpenClawMU extends OpenClaw with enterprise-grade multi-tenancy, allowing multip
 
 ### HTTP API Integration
 
-- **OpenAI Compatibility** — `/v1/chat/completions` scoped to tenant sessions.
-- **OpenResponses** — `/v1/responses` scoped to tenant sessions.
+- **OpenAI Compatibility** — `/v1/chat/completions` (operator token only; tenant tokens are refused for now).
+- **OpenResponses** — `/v1/responses` (operator token only; tenant tokens are refused for now).
 - **Internal API** — Control plane endpoints for tenant management.
 
 ### Backup & Restore
@@ -301,28 +301,14 @@ Security: path traversal protection in tar extraction, symlink validation before
 
 ## HTTP API scoping
 
-Tenant tokens work with the OpenAI-compatible and OpenResponses HTTP endpoints. When authenticated with a tenant token:
+Tenant tokens are refused (403) on `/v1/chat/completions` and `/v1/responses`, as on `/tools/invoke`. These endpoints start agent runs, and agent runs are not yet isolated per tenant: they would use the operator's agent workspace, credentials, memory and tools. Use an operator token for these endpoints, and only on behalf of trusted users.
 
-1. Session keys are automatically prefixed with `tenant:{tenantId}:`.
-2. Explicit session keys with wrong tenant prefix are rejected (403).
-3. All agent operations run in tenant sandbox context.
+Session keys sent with an operator token are not changed.
 
 ### Endpoints
 
-- `POST /v1/chat/completions` — OpenAI-compatible chat (tenant-scoped).
-- `POST /v1/responses` — OpenResponses API (tenant-scoped).
-
-### Example
-
-```bash
-curl -X POST https://gateway.example.com/v1/chat/completions \
-  -H "Authorization: Bearer tenant:demo:xxxxx" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "openclaw:main",
-    "messages": [{"role": "user", "content": "Hello"}]
-  }'
-```
+- `POST /v1/chat/completions`: OpenAI-compatible chat (operator token only).
+- `POST /v1/responses`: OpenResponses API (operator token only).
 
 ## Internal HTTP API
 
