@@ -52,7 +52,24 @@ openclaw tenants backups demo --bucket my-backups
 openclaw tenants restore demo --bucket my-backups --key backups/demo/2026-02-08.tar.gz
 ```
 
-S3 credentials are resolved server-side (IAM role, IRSA, server environment, etc.). The S3 config shape:
+Backup storage for tenant-initiated requests is set by the operator in `gateway.tenantBackups`:
+
+```json5
+{
+  gateway: {
+    tenantBackups: {
+      bucket: "my-backups", // Required
+      endpoint: "https://minio.local", // For S3-compatible
+      region: "us-east-1",
+      prefix: "openclaw-backups", // Default "backups"
+    },
+  },
+}
+```
+
+When a tenant token calls `tenants.backup`, `tenants.backups.list` or `tenants.restore`, the gateway always uses this storage; requests that include `bucket`, `endpoint`, `region` or `prefix` are rejected, and tenant backups are unavailable until `gateway.tenantBackups` is set. Each tenant's archives live under `<prefix>/<tenantId>/`, and `tenants.restore` from a tenant only accepts a key directly under that tenant's own prefix. Admin callers may still pass storage parameters explicitly.
+
+S3 credentials are resolved server-side (IAM role, IRSA, server environment, etc.). The S3 config shape for admin callers:
 
 ```typescript
 {

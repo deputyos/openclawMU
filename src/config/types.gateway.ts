@@ -324,4 +324,21 @@ export type GatewayConfig = {
    * Deprecated in-gateway tenant mode; suitable for trusted tenants only.
    */
   multiTenant?: boolean;
+  /**
+   * OPENCLAWMU: storage for tenant-initiated backups (tenants.backup,
+   * tenants.restore, tenants.backups.list). Tenants cannot choose the bucket,
+   * endpoint, region or prefix; backups are only possible when this is set.
+   */
+  tenantBackups?: GatewayTenantBackupsConfig;
+};
+
+export type GatewayTenantBackupsConfig = {
+  /** S3 bucket name. */
+  bucket: string;
+  /** S3-compatible endpoint (optional, for MinIO and similar). */
+  endpoint?: string;
+  /** Region (default us-east-1). */
+  region?: string;
+  /** Key prefix (default "backups"); each tenant uses <prefix>/<tenantId>/. */
+  prefix?: string;
 };

@@ -277,7 +277,24 @@ Tenant data can be backed up to S3-compatible storage (AWS S3, MinIO, GCS, etc.)
 | `tenants.backups.list`   | List tenant backups    | Owner tenant or admin |
 | `tenants.backups.delete` | Delete a backup        | Admin only            |
 
-All backup methods accept S3 configuration:
+Backup storage for tenant-initiated requests is set by the operator in `gateway.tenantBackups`:
+
+```json5
+{
+  gateway: {
+    tenantBackups: {
+      bucket: "my-backups", // Required
+      endpoint: "https://minio.local", // For S3-compatible
+      region: "us-east-1",
+      prefix: "openclaw-backups", // Default "backups"
+    },
+  },
+}
+```
+
+When a tenant token calls `tenants.backup`, `tenants.backups.list` or `tenants.restore`, the gateway always uses this storage; requests that include `bucket`, `endpoint`, `region` or `prefix` are rejected, and tenant backups are unavailable until `gateway.tenantBackups` is set. Each tenant's archives live under `<prefix>/<tenantId>/`, and `tenants.restore` from a tenant only accepts a key directly under that tenant's own prefix. Admin callers may still pass storage parameters explicitly.
+
+Admin callers can pass S3 configuration explicitly:
 
 ```typescript
 {

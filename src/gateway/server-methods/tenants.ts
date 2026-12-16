@@ -11,6 +11,7 @@
  */
 
 import type { GatewayRequestHandlers, GatewayRequestHandlerOptions } from "./types.js";
+import { loadConfig } from "../../config/config.js";
 import {
   createTenant,
   removeTenant,
@@ -24,6 +25,7 @@ import {
   restoreTenantFromS3,
   listTenantBackups,
   deleteTenantBackup,
+  isTenantBackupKey,
   type BackupConfig,
 } from "../../tenants/index.js";
 import { errorShape, ErrorCodes } from "../protocol/index.js";
@@ -48,6 +50,77 @@ function canAccessTenant(opts: GatewayRequestHandlerOptions, tenantId: string): 
 
   // Tenant token can access own tenant only.
   return opts.client?.tenantId === tenantId;
+}
+
+type BackupTargetParams = {
+  bucket?: unknown;
+  endpoint?: unknown;
+  region?: unknown;
+  prefix?: unknown;
+};
+
+const STORAGE_PARAM_KEYS = ["bucket", "endpoint", "region", "prefix"] as const;
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+/**
+ * Resolves where a backup operation reads or writes.
+ * Admins may name the storage in the request (falling back to
+ * gateway.tenantBackups). Tenant callers always use gateway.tenantBackups and
+ * may not supply storage parameters at all.
+ */
+export function resolveBackupTarget(
+  opts: GatewayRequestHandlerOptions,
+  params: BackupTargetParams,
+): { ok: true; config: BackupConfig } | { ok: false; error: string } {
+  const configured = loadConfig().gateway?.tenantBackups;
+  if (hasAdminScope(opts)) {
+    const bucket = optionalString(params.bucket) ?? configured?.bucket;
+    if (!bucket) {
+      return { ok: false, error: "bucket is required" };
+    }
+    if (optionalString(params.bucket)) {
+      return {
+        ok: true,
+        config: {
+          bucket,
+          endpoint: optionalString(params.endpoint),
+          region: optionalString(params.region),
+          prefix: optionalString(params.prefix),
+        },
+      };
+    }
+    return {
+      ok: true,
+      config: {
+        bucket,
+        endpoint: configured?.endpoint,
+        region: configured?.region,
+        prefix: configured?.prefix,
+      },
+    };
+  }
+  const supplied = STORAGE_PARAM_KEYS.filter((key) => params[key] !== undefined);
+  if (supplied.length > 0) {
+    return {
+      ok: false,
+      error: `backup storage is set by the operator; remove: ${supplied.join(", ")}`,
+    };
+  }
+  if (!configured?.bucket) {
+    return { ok: false, error: "tenant backups are not configured on this gateway" };
+  }
+  return {
+    ok: true,
+    config: {
+      bucket: configured.bucket,
+      endpoint: configured.endpoint,
+      region: configured.region,
+      prefix: configured.prefix,
+    },
+  };
 }
 
 /**
@@ -323,17 +396,12 @@ export const tenantMethods: GatewayRequestHandlers = {
       return;
     }
 
-    if (!params.bucket) {
-      opts.respond(false, undefined, errorShape(ErrorCodes.INVALID_REQUEST, "bucket is required"));
+    const target = resolveBackupTarget(opts, params);
+    if (!target.ok) {
+      opts.respond(false, undefined, errorShape(ErrorCodes.INVALID_REQUEST, target.error));
       return;
     }
-
-    const config: BackupConfig = {
-      bucket: params.bucket,
-      endpoint: params.endpoint,
-      region: params.region,
-      prefix: params.prefix,
-    };
+    const config = target.config;
 
     try {
       const result = await backupTenantToS3({ tenantId, config });
@@ -386,16 +454,22 @@ export const tenantMethods: GatewayRequestHandlers = {
       return;
     }
 
-    if (!params.bucket) {
-      opts.respond(false, undefined, errorShape(ErrorCodes.INVALID_REQUEST, "bucket is required"));
+    const target = resolveBackupTarget(opts, params);
+    if (!target.ok) {
+      opts.respond(false, undefined, errorShape(ErrorCodes.INVALID_REQUEST, target.error));
       return;
     }
+    const config = target.config;
 
-    const config: BackupConfig = {
-      bucket: params.bucket,
-      endpoint: params.endpoint,
-      region: params.region,
-    };
+    // Tenant callers may only restore archives under their own prefix.
+    if (!hasAdminScope(opts) && !isTenantBackupKey(params.key, tenantId, config.prefix)) {
+      opts.respond(
+        false,
+        undefined,
+        errorShape(ErrorCodes.INVALID_REQUEST, "key is not a backup of this tenant"),
+      );
+      return;
+    }
 
     // Tenants can only restore their own existing tenant, not create new ones.
     // Only admin can use createIfMissing.
@@ -450,17 +524,12 @@ export const tenantMethods: GatewayRequestHandlers = {
       return;
     }
 
-    if (!params.bucket) {
-      opts.respond(false, undefined, errorShape(ErrorCodes.INVALID_REQUEST, "bucket is required"));
+    const target = resolveBackupTarget(opts, params);
+    if (!target.ok) {
+      opts.respond(false, undefined, errorShape(ErrorCodes.INVALID_REQUEST, target.error));
       return;
     }
-
-    const config: BackupConfig = {
-      bucket: params.bucket,
-      endpoint: params.endpoint,
-      region: params.region,
-      prefix: params.prefix,
-    };
+    const config = target.config;
 
     try {
       const backups = await listTenantBackups({ tenantId, config });

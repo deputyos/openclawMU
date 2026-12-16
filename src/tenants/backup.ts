@@ -51,6 +51,34 @@ export type RestoreResult = {
   sourceKey: string;
 };
 
+export const DEFAULT_TENANT_BACKUP_PREFIX = "backups";
+
+/**
+ * Returns the key prefix that holds one tenant's backups: "<prefix>/<tenantId>/".
+ */
+export function resolveTenantBackupKeyPrefix(tenantId: TenantId, prefix?: string): string {
+  const base = (prefix ?? DEFAULT_TENANT_BACKUP_PREFIX).replace(/\/+$/, "");
+  return `${base}/${tenantId}/`;
+}
+
+const BACKUP_ARCHIVE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.tar\.gz$/;
+
+/**
+ * True only for a key directly under the tenant's own backup prefix, naming a
+ * single archive file (no further path segments, no "..").
+ */
+export function isTenantBackupKey(key: unknown, tenantId: TenantId, prefix?: string): boolean {
+  if (typeof key !== "string") {
+    return false;
+  }
+  const keyPrefix = resolveTenantBackupKeyPrefix(tenantId, prefix);
+  if (!key.startsWith(keyPrefix)) {
+    return false;
+  }
+  const name = key.slice(keyPrefix.length);
+  return BACKUP_ARCHIVE_NAME.test(name) && !name.includes("..");
+}
+
 /**
  * Creates an S3 client with the provided configuration.
  */
@@ -176,8 +204,8 @@ export async function backupTenantToS3(params: {
     const archiveData = await fs.readFile(archivePath);
 
     // Determine S3 key
-    const prefix = config.prefix ?? "backups";
-    const key = params.key ?? `${prefix}/${tenantId}/${archiveName}`;
+    const key =
+      params.key ?? `${resolveTenantBackupKeyPrefix(tenantId, config.prefix)}${archiveName}`;
 
     // Upload to S3
     const s3 = await createS3Client(config);
@@ -299,8 +327,7 @@ export async function listTenantBackups(params: {
   const { tenantId, config } = params;
   const { ListObjectsV2Command } = await import("@aws-sdk/client-s3");
 
-  const prefix = config.prefix ?? "backups";
-  const searchPrefix = `${prefix}/${tenantId}/`;
+  const searchPrefix = resolveTenantBackupKeyPrefix(tenantId, config.prefix);
 
   const s3 = await createS3Client(config);
   const response = await s3.send(

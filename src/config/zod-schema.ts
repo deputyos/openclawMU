@@ -547,6 +547,18 @@ export const OpenClawSchema = z
           .optional(),
         controlPlaneToken: z.string().optional(),
         multiTenant: z.boolean().optional(),
+        tenantBackups: z
+          .object({
+            bucket: z.string().min(1),
+            endpoint: z.string().optional(),
+            region: z.string().optional(),
+            prefix: z
+              .string()
+              .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)*$/)
+              .optional(),
+          })
+          .strict()
+          .optional(),
       })
       .strict()
       .optional(),
