@@ -9,7 +9,7 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { spawn } from "node:child_process";
 import type { SandboxBwrapConfig } from "./types.bwrap.js";
 import { resolveTenantStateDir, resolveTenantWorkspace } from "../../tenants/paths.js";
-import { buildBwrapArgs } from "./bwrap.js";
+import { buildBwrapArgs, buildBwrapHostEnv } from "./bwrap.js";
 import { DEFAULT_BWRAP_CONFIG } from "./types.bwrap.js";
 
 export type BwrapPtyOptions = {
@@ -21,7 +21,10 @@ export type BwrapPtyOptions = {
   cols?: number;
   /** Terminal rows (default: 24). */
   rows?: number;
-  /** Additional environment variables. */
+  /**
+   * Additional environment variables for the sandboxed shell only (set with
+   * --setenv after --clearenv). Never applied to the host-side bwrap process.
+   */
   env?: Record<string, string>;
   /** Custom workspace directory (overrides tenant default). */
   workspaceDir?: string;
@@ -97,13 +100,11 @@ export async function spawnBwrapPty(options: BwrapPtyOptions): Promise<BwrapPtyH
     "/dev/null", // Output file (we capture via stdout)
   ];
 
-  // Spawn the process
+  // Spawn the process with a minimal host environment (never process.env or
+  // caller input); the shell's environment comes only from --setenv.
   const child = spawn("bwrap", [...bwrapArgs, "--", "script", ...scriptArgs], {
     stdio: ["pipe", "pipe", "pipe"],
-    env: {
-      ...process.env,
-      TERM: "xterm-256color",
-    },
+    env: buildBwrapHostEnv(),
   });
 
   // Data event handlers
@@ -249,18 +250,15 @@ export async function spawnBwrapPtyWithNodePty(
       readOnlyWorkspace: false,
     });
 
-    // Spawn PTY with bwrap
+    // Spawn PTY with bwrap. The host-side process gets a minimal environment
+    // (never process.env or caller input); the shell's environment comes only
+    // from --setenv.
     const pty = spawnPty("bwrap", [...bwrapArgs, "--", shell], {
       name: "xterm-256color",
       cols,
       rows,
       cwd: tenantWorkspace,
-      env: {
-        ...process.env,
-        TERM: "xterm-256color",
-        HOME: "/workspace",
-        ...env,
-      } as Record<string, string>,
+      env: buildBwrapHostEnv(),
     });
 
     // Exit callbacks for conversion
