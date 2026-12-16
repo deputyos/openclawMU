@@ -89,6 +89,9 @@ describe("gateway canvas host auth", () => {
       token: "test-token",
       password: undefined,
       allowTailscale: false,
+      // Tenant tokens are only accepted in opt-in tenant mode; enable it so the
+      // canvas-specific tenant refusal below is what is being tested.
+      multiTenant: true,
     };
 
     await withTempConfig({

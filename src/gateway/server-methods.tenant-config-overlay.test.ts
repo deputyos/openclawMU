@@ -134,6 +134,8 @@ describe("tenant cron jobs", () => {
       globalService: { start: async () => {}, stop: () => {} } as unknown as CronService,
       globalStorePath: path.join(stateDir, "cron.json"),
       cronEnabled: false,
+      // Tenant schedulers only exist in opt-in tenant mode.
+      tenantsEnabled: true,
       deps: {} as CliDeps,
       broadcast: () => {},
     });
