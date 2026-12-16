@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AuthRateLimiter } from "./auth-rate-limit.js";
 import type { ResolvedGatewayAuth } from "./auth.js";
 import { authorizeGatewayBearerRequestOrReply } from "./http-auth-helpers.js";
-import { readJsonBodyOrError, sendMethodNotAllowed } from "./http-common.js";
+import { readJsonBodyOrError, sendJson, sendMethodNotAllowed } from "./http-common.js";
 
 /**
  * Result of a successful POST JSON endpoint request.
@@ -42,6 +42,18 @@ export async function handleGatewayPostJsonEndpoint(
     rateLimiter: opts.rateLimiter,
   });
   if (!authResult) {
+    return undefined;
+  }
+  // OPENCLAWMU: these endpoints start agent runs. A tenant run would use the
+  // operator's agent (workspace, credentials, memory, session tools), so tenant
+  // tokens are refused here, as on /tools/invoke, until tenant runs are isolated.
+  if (authResult.method === "tenant-token" || authResult.tenantId) {
+    sendJson(res, 403, {
+      error: {
+        message: "Tenant tokens are not supported for this HTTP endpoint.",
+        type: "forbidden",
+      },
+    });
     return undefined;
   }
 

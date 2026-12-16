@@ -1,6 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AuthRateLimiter } from "./auth-rate-limit.js";
-import { authorizeGatewayConnect, type ResolvedGatewayAuth } from "./auth.js";
+import {
+  authorizeGatewayConnect,
+  type GatewayAuthResult,
+  type ResolvedGatewayAuth,
+} from "./auth.js";
 import { sendGatewayAuthFailure } from "./http-common.js";
 import { getBearerToken } from "./http-utils.js";
 
@@ -10,6 +14,7 @@ import { getBearerToken } from "./http-utils.js";
  */
 export type GatewayBearerAuthResult = {
   ok: true;
+  method?: GatewayAuthResult["method"];
   tenantId?: string;
 };
 
@@ -33,5 +38,5 @@ export async function authorizeGatewayBearerRequestOrReply(params: {
     return false;
   }
   // OPENCLAWMU: Return auth result with tenantId for session scoping
-  return { ok: true, tenantId: authResult.tenantId };
+  return { ok: true, method: authResult.method, tenantId: authResult.tenantId };
 }
