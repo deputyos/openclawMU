@@ -52,7 +52,7 @@ Gateway config reload watches the active config file (resolved from profile/stat
 ```json5
 {
   gateway: {
-    multiTenant: true,                // auto-enables when tenant tokens are used
+    multiTenant: true,                // required for tenant tokens (default: false; trusted tenants only)
     controlPlaneToken: "secret-token" // internal HTTP API auth
   }
 }

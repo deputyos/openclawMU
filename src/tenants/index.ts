@@ -53,8 +53,13 @@ export {
   resolveSystemMetricsDir,
 } from "./paths.js";
 
+// Tenant mode gate
+export { isTenantModeEnabled, TENANT_MODE_WARNING, TENANT_MODE_DISABLED_NOTICE } from "./mode.js";
+
 // Registry operations
 export {
+  TenantRegistryCorruptError,
+  TENANT_LAST_SEEN_WRITE_INTERVAL_MS,
   loadTenantRegistry,
   saveTenantRegistry,
   initializeTenantDirectories,

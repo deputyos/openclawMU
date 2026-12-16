@@ -46,6 +46,11 @@ export type MultiTenantCronManagerParams = {
   globalService: CronService;
   globalStorePath: string;
   cronEnabled: boolean;
+  /**
+   * OPENCLAWMU: run tenant schedulers. Only true when the operator set
+   * `gateway.multiTenant: true`; defaults to false (fail closed).
+   */
+  tenantsEnabled?: boolean;
   deps: CliDeps;
   broadcast: (event: string, payload: unknown, opts?: { dropIfSlow?: boolean }) => void;
 };
@@ -57,6 +62,7 @@ export function createMultiTenantCronManager(
   params: MultiTenantCronManagerParams,
 ): MultiTenantCronManager {
   const { globalService, globalStorePath, cronEnabled, deps, broadcast } = params;
+  const tenantsEnabled = params.tenantsEnabled === true;
   const tenantServices = new Map<string, CronService>();
   const cronLogger = getChildLogger({ module: "cron" });
 
@@ -183,6 +189,9 @@ export function createMultiTenantCronManager(
     getTenantService: (tenantId) => tenantServices.get(tenantId),
 
     ensureTenantService: async (tenantId) => {
+      if (!tenantsEnabled) {
+        throw new Error("tenant cron is disabled: gateway.multiTenant is not enabled");
+      }
       let service = tenantServices.get(tenantId);
       if (!service) {
         service = createTenantCronService(tenantId);
@@ -208,7 +217,10 @@ export function createMultiTenantCronManager(
         await globalService.start();
       }
 
-      // Start services for tenants that have cron jobs
+      // Start services for tenants that have cron jobs (only in opt-in tenant mode)
+      if (!tenantsEnabled) {
+        return;
+      }
       try {
         const tenantIds = listTenants();
         for (const tenantId of tenantIds) {
