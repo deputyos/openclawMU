@@ -8,7 +8,7 @@ OpenClawMU extends OpenClaw with enterprise-grade multi-tenancy, allowing multip
 
 - **Tenant Isolation**: Complete data isolation per tenant (sessions, memory, plugins, sandboxes)
 - **Per-Tenant Authentication**: Secure tokens with SHA-256 hashing and timing-safe comparison
-- **Configuration Overlays**: Per-tenant config with admin-only key protection
+- **Configuration Overlays**: Per-tenant config limited to an allow-list of keys
 - **Usage Tracking**: Token usage, cost tracking, and historical snapshots
 
 ### Sandbox & Terminal
@@ -203,8 +203,10 @@ openclaw tenants remove <tenantId>   # Remove tenant
 
 ### Config Overlay Security
 
-- Admin-only keys prevent privilege escalation: `gateway`, `models`, `meta`
-- Nested key filtering for sensitive values: `agents.credentialsPath`, `env.shellEnv`
+- Tenants can only set an allow-list of keys: `agents.list[]` entries (`id`, `default`, `name`, `model`, `skills`, `identity`, `humanDelay`) and `skills.entries.<key>` (`enabled`, `apiKey`, `config`). Anything else (for example `tools`, `env`, `plugins`, `hooks`, `channels`, `agents.defaults`, an agent's `workspace` or `agentDir`, or a skill's `env`) is refused by `config.set`/`config.patch` with an error naming the key.
+- A tenant agent's workspace and `agentDir` are always derived from the tenant state directory; a tenant without agents gets its own default `main` agent there.
+- `config.get` for a tenant returns only the tenant's overlay, never the operator's config.
+- Tenant cron jobs never deliver through the gateway's channels, and tenant schedulers never run the gateway heartbeat.
 - Deep merge prevents full config overwrite
 
 ## Sandbox Backends
@@ -476,7 +478,7 @@ Set `gateway.controlPlaneToken` in config and pass via `X-Control-Plane-Token` h
 ### Design Decisions
 
 - **Single Workspace**: All tenant agents share one workspace at `{tenantDir}/workspace`
-- **Config Overlay**: Admin-only keys (`gateway`, `models`, `meta`) cannot be modified by tenants
+- **Config Overlay**: only allow-listed keys can be set by tenants; filesystem paths are never taken from tenant config
 
 ## See Also
 

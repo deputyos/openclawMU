@@ -27,4 +27,6 @@ export {
   updateTenantConfig,
   deleteTenantConfigKey,
   getAdminOnlyKeys,
+  sanitizeTenantOverlay,
+  TenantConfigKeyRefusedError,
 } from "./tenant-config.js";

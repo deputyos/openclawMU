@@ -10,7 +10,6 @@ import {
   resolveConfigSnapshotHash,
   validateConfigObjectWithPlugins,
   writeConfigFile,
-  loadConfigForTenant,
   loadTenantConfigOverlay,
   updateTenantConfig,
   getAdminOnlyKeys,
@@ -121,8 +120,8 @@ export const configHandlers: GatewayRequestHandlers = {
 
     const tenantId = getTenantId(opts);
     if (tenantId) {
-      // For tenant requests, return merged config (base + overlay)
-      const mergedConfig = loadConfigForTenant(tenantId);
+      // For tenant requests, return the tenant's own overlay only, never the
+      // operator's base config.
       const tenantOverlay = loadTenantConfigOverlay(tenantId);
       const configPath = resolveTenantConfigPath(tenantId);
       respond(
@@ -133,7 +132,7 @@ export const configHandlers: GatewayRequestHandlers = {
           raw: JSON.stringify(tenantOverlay, null, 2),
           parsed: tenantOverlay,
           valid: true,
-          config: redactConfigObject(mergedConfig),
+          config: redactConfigObject(tenantOverlay),
           hash: null, // Tenant configs don't use hash-based concurrency
           issues: [],
           warnings: [],
@@ -226,14 +225,22 @@ export const configHandlers: GatewayRequestHandlers = {
       // For tenant requests, write to tenant overlay (admin-only keys are filtered)
       const configPath = resolveTenantConfigPath(tenantId);
       const configObj = parsedRes.parsed as Partial<OpenClawConfig>;
-      await updateTenantConfig(tenantId, configObj);
-      const mergedConfig = loadConfigForTenant(tenantId);
+      try {
+        await updateTenantConfig(tenantId, configObj, undefined, { strict: true });
+      } catch (err) {
+        respond(
+          false,
+          undefined,
+          errorShape(ErrorCodes.INVALID_REQUEST, err instanceof Error ? err.message : String(err)),
+        );
+        return;
+      }
       respond(
         true,
         {
           ok: true,
           path: configPath,
-          config: redactConfigObject(mergedConfig),
+          config: redactConfigObject(loadTenantConfigOverlay(tenantId)),
           isTenantOverlay: true,
         },
         undefined,
@@ -331,14 +338,22 @@ export const configHandlers: GatewayRequestHandlers = {
       // For tenant requests, merge patch into tenant overlay (admin-only keys are filtered)
       const configPath = resolveTenantConfigPath(tenantId);
       const patchObj = parsedRes.parsed as Partial<OpenClawConfig>;
-      await updateTenantConfig(tenantId, patchObj);
-      const mergedConfig = loadConfigForTenant(tenantId);
+      try {
+        await updateTenantConfig(tenantId, patchObj, undefined, { strict: true });
+      } catch (err) {
+        respond(
+          false,
+          undefined,
+          errorShape(ErrorCodes.INVALID_REQUEST, err instanceof Error ? err.message : String(err)),
+        );
+        return;
+      }
       respond(
         true,
         {
           ok: true,
           path: configPath,
-          config: redactConfigObject(mergedConfig),
+          config: redactConfigObject(loadTenantConfigOverlay(tenantId)),
           isTenantOverlay: true,
           // Tenants don't trigger gateway restarts
           restart: null,

@@ -7,15 +7,13 @@
  */
 
 import type { CliDeps } from "../cli/deps.js";
+import type { CronJob } from "./types.js";
 import { resolveDefaultAgentId } from "../agents/agent-scope.js";
 import { loadConfigForTenant } from "../config/config.js";
 import { resolveAgentMainSessionKey } from "../config/sessions.js";
-import { runHeartbeatOnce } from "../infra/heartbeat-runner.js";
-import { requestHeartbeatNow } from "../infra/heartbeat-wake.js";
 import { enqueueSystemEvent } from "../infra/system-events.js";
 import { getChildLogger } from "../logging.js";
 import { normalizeAgentId } from "../routing/session-key.js";
-import { defaultRuntime } from "../runtime.js";
 import { resolveTenantCronStorePath, resolveTenantSessionsDir } from "../tenants/paths.js";
 import { listTenants, getTenant } from "../tenants/registry.js";
 import { runCronIsolatedAgentTurn } from "./isolated-agent.js";
@@ -54,6 +52,15 @@ export type MultiTenantCronManagerParams = {
   deps: CliDeps;
   broadcast: (event: string, payload: unknown, opts?: { dropIfSlow?: boolean }) => void;
 };
+
+/**
+ * Returns a copy of a tenant cron job with delivery disabled.
+ * An explicit `delivery: { mode: "none" }` also overrides legacy payload
+ * delivery fields (deliver/channel/to).
+ */
+export function withoutTenantDelivery(job: CronJob): CronJob {
+  return { ...job, delivery: { mode: "none" } };
+}
 
 /**
  * Create a multi-tenant cron manager.
@@ -111,28 +118,18 @@ export function createMultiTenantCronManager(
         })}`;
         enqueueSystemEvent(text, { sessionKey, contextKey: opts?.contextKey });
       },
-      requestHeartbeatNow: (opts) => {
-        // Request heartbeat with tenant context
-        requestHeartbeatNow({ ...opts, reason: `tenant:${tenantId}:${opts?.reason ?? "cron"}` });
-      },
-      runHeartbeatOnce: async (opts) => {
-        const runtimeConfig = loadConfigForTenant(tenantId);
-        const agentId = opts?.agentId
-          ? resolveTenantCronAgent(tenantId, opts.agentId).agentId
-          : undefined;
-        return await runHeartbeatOnce({
-          cfg: runtimeConfig,
-          reason: opts?.reason,
-          agentId,
-          deps: { ...deps, runtime: defaultRuntime },
-        });
-      },
+      // The heartbeat runner is gateway-wide (operator sessions and channels);
+      // tenant schedulers never wake or run it.
+      requestHeartbeatNow: () => {},
+      runHeartbeatOnce: async () => ({ status: "skipped", reason: "tenant-heartbeat-disabled" }),
       runIsolatedAgentJob: async ({ job, message }) => {
         const { agentId, cfg: runtimeConfig } = resolveTenantCronAgent(tenantId, job.agentId);
         return await runCronIsolatedAgentTurn({
           cfg: runtimeConfig,
           deps,
-          job,
+          // Tenants have no channel accounts of their own: never deliver
+          // through the gateway's channels, whatever the stored job says.
+          job: withoutTenantDelivery(job),
           message,
           agentId,
           sessionKey: `tenant:${tenantId}:cron:${job.id}`,

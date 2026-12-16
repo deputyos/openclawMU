@@ -52,9 +52,9 @@ Tenants can only spawn terminals in their own sandbox (`~/.openclaw/tenants/{ten
 | `config.apply`  | Yes     | Yes   | **No**              |
 | `config.schema` | Yes     | Yes   | Yes                 |
 
-- `config.get` returns the merged config (base + tenant overlay).
+- `config.get` returns only the tenant's overlay, not the operator's config.
 - `config.set/patch` write to the tenant's overlay at `{tenantDir}/openclaw.json`.
-- Admin-only keys (`gateway`, `providers`, `meta`) are filtered from tenant writes.
+- Tenants can only set an allow-list of keys: `agents.list[]` entries (`id`, `default`, `name`, `model`, `skills`, `identity`, `humanDelay`) and `skills.entries.<key>` (`enabled`, `apiKey`, `config`). Anything else (for example `tools`, `env`, `plugins`, `hooks`, `channels`, `agents.defaults`, an agent's `workspace` or `agentDir`, or a skill's `env`) is refused by `config.set`/`config.patch` with an error naming the key.
 - Tenants cannot trigger gateway restarts via config changes.
 
 ### Agent management
@@ -193,7 +193,7 @@ Tenant tokens do **not** use the scope system. Authorization is based solely on:
 ### What tenants CAN do
 
 1. Spawn and interact with terminals in their sandbox.
-2. Read merged config, write to their overlay.
+2. Read and write their own overlay (allow-listed keys only).
 3. Create, update, delete, and manage agent files.
 4. List and preview their own sessions.
 5. Full cron job management with auto-scheduling.
