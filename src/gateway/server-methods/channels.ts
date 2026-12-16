@@ -305,7 +305,10 @@ export const channelsHandlers: GatewayRequestHandlers = {
     const channelsMap = payload.channels as Record<string, unknown>;
     const accountsMap = payload.channelAccounts as Record<string, unknown>;
     const defaultAccountIdMap = payload.channelDefaultAccountId as Record<string, unknown>;
-    for (const plugin of plugins) {
+    // Channel accounts exist once per gateway and belong to the operator.
+    // Tenants get the channel catalog only, never account ids or status.
+    const pluginsForStatus = tenantId ? [] : plugins;
+    for (const plugin of pluginsForStatus) {
       const { accounts, defaultAccountId, defaultAccount, resolvedAccounts } =
         await buildChannelAccounts(plugin.id);
       const fallbackAccount =

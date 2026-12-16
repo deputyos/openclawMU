@@ -236,13 +236,13 @@ Methods: `cron.list`, `cron.add`, `cron.update`, `cron.remove`, `cron.status`, `
 
 ## Skills & plugins
 
-Tenants can install and manage skills within their workspace.
+Tenants can manage skill settings within their workspace. Installing skills (`skills.install`) is admin-only, because installers run on the gateway host.
 
 - Skills installed in `{tenantDir}/workspace/`.
 - Config overlay allows per-tenant skill settings.
 - Bins requirements tracked per skill.
 
-Methods: `skills.status`, `skills.bins`, `skills.install`, `skills.update`.
+Methods: `skills.status`, `skills.bins`, `skills.update`. `skills.install` is admin-only, because installers run on the gateway host.
 
 ## Usage tracking & quotas
 

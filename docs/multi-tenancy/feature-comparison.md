@@ -125,49 +125,49 @@ This document explicitly maps the differences between default (single-operator) 
 | ---------------- | ------- | ----- | --------------------- |
 | `skills.status`  | Yes     | Yes   | Yes (tenant-isolated) |
 | `skills.bins`    | Yes     | Yes   | Yes (tenant-isolated) |
-| `skills.install` | Yes     | Yes   | Yes (tenant-isolated) |
+| `skills.install` | Yes     | Yes   | **No**                |
 | `skills.update`  | Yes     | Yes   | Yes (tenant-isolated) |
 
 **Tenant Capabilities:**
 
-- Tenants can install and manage skills within their workspace
+- Tenants can manage skill settings within their workspace; `skills.install` is admin-only because installers run on the gateway host
 - Skills are installed in `{tenantDir}/workspace/`
 - Binary requirements tracked per skill
 
 ### 7. Channel Operations
 
-| Operation         | Default | Admin | Tenant                |
-| ----------------- | ------- | ----- | --------------------- |
-| `channels.status` | Yes     | Yes   | Yes (tenant-isolated) |
-| `channels.start`  | Yes     | Yes   | Yes (tenant-isolated) |
-| `channels.stop`   | Yes     | Yes   | Yes (tenant-isolated) |
-| `channels.logout` | Yes     | Yes   | Yes (tenant-isolated) |
-| `send` (message)  | Yes     | Yes   | **No**                |
-| `chat.send`       | Yes     | Yes   | **No**                |
+| Operation         | Default | Admin | Tenant                         |
+| ----------------- | ------- | ----- | ------------------------------ |
+| `channels.status` | Yes     | Yes   | Catalog only (no account data) |
+| `channels.start`  | Yes     | Yes   | **No**                         |
+| `channels.stop`   | Yes     | Yes   | **No**                         |
+| `channels.logout` | Yes     | Yes   | **No**                         |
+| `send` (message)  | Yes     | Yes   | **No**                         |
+| `chat.send`       | Yes     | Yes   | **No**                         |
 
 **Tenant Capabilities:**
 
-- Tenants can manage their own channel connections (start, stop, logout)
+- Channel accounts are per gateway, not per tenant: tenants see the channel catalog only and cannot start, stop or log out channels
 - Direct message sending (`send`, `chat.send`) requires admin scope
 
 ### 8. Device & Node Pairing
 
-| Operation             | Default | Admin | Tenant                |
-| --------------------- | ------- | ----- | --------------------- |
-| `device.pair.list`    | Yes     | Yes   | Yes (tenant-isolated) |
-| `device.pair.approve` | Yes     | Yes   | Yes (tenant-isolated) |
-| `device.pair.reject`  | Yes     | Yes   | Yes (tenant-isolated) |
-| `device.token.rotate` | Yes     | Yes   | Yes (tenant-isolated) |
-| `device.token.revoke` | Yes     | Yes   | Yes (tenant-isolated) |
-| `node.pair.request`   | Yes     | Yes   | Yes (tenant-isolated) |
-| `node.pair.list`      | Yes     | Yes   | Yes (tenant-isolated) |
-| `node.pair.approve`   | Yes     | Yes   | Yes (tenant-isolated) |
-| `node.pair.reject`    | Yes     | Yes   | Yes (tenant-isolated) |
-| `node.pair.verify`    | Yes     | Yes   | Yes (tenant-isolated) |
-| `node.rename`         | Yes     | Yes   | Yes (tenant-isolated) |
-| `node.list`           | Yes     | Yes   | Yes (tenant-isolated) |
-| `node.describe`       | Yes     | Yes   | Yes (tenant-isolated) |
-| `node.invoke`         | Yes     | Yes   | Yes (tenant-isolated) |
+| Operation             | Default | Admin | Tenant                 |
+| --------------------- | ------- | ----- | ---------------------- |
+| `device.pair.list`    | Yes     | Yes   | Yes (tenant-isolated)  |
+| `device.pair.approve` | Yes     | Yes   | Yes (tenant-isolated)  |
+| `device.pair.reject`  | Yes     | Yes   | Yes (tenant-isolated)  |
+| `device.token.rotate` | Yes     | Yes   | Yes (tenant-isolated)  |
+| `device.token.revoke` | Yes     | Yes   | Yes (tenant-isolated)  |
+| `node.pair.request`   | Yes     | Yes   | Yes (tenant-isolated)  |
+| `node.pair.list`      | Yes     | Yes   | Yes (tenant-isolated)  |
+| `node.pair.approve`   | Yes     | Yes   | Yes (tenant-isolated)  |
+| `node.pair.reject`    | Yes     | Yes   | Yes (tenant-isolated)  |
+| `node.pair.verify`    | Yes     | Yes   | Yes (tenant-isolated)  |
+| `node.rename`         | Yes     | Yes   | Yes (tenant-isolated)  |
+| `node.list`           | Yes     | Yes   | Own pairing store only |
+| `node.describe`       | Yes     | Yes   | Own pairing store only |
+| `node.invoke`         | Yes     | Yes   | **No**                 |
 
 **Tenant Capabilities:**
 

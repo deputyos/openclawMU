@@ -273,7 +273,10 @@ export const nodeHandlers: GatewayRequestHandlers = {
             },
           ]),
       );
-      const connected = context.nodeRegistry.listConnected();
+      // Tenants only see nodes from their own pairing store. The live node
+      // registry is gateway-wide and has no tenant ownership, so it is never
+      // merged into a tenant's view.
+      const connected = getTenantId(opts) ? [] : context.nodeRegistry.listConnected();
       const connectedById = new Map(connected.map((n) => [n.nodeId, n]));
       const nodeIds = new Set<string>([...pairedById.keys(), ...connectedById.keys()]);
 
@@ -342,7 +345,8 @@ export const nodeHandlers: GatewayRequestHandlers = {
     await respondUnavailableOnThrow(respond, async () => {
       const list = await listDevicePairing(baseDir);
       const paired = list.paired.find((n) => n.deviceId === id && isNodeEntry(n));
-      const connected = context.nodeRegistry.listConnected();
+      // See node.list: tenants never see the gateway-wide live registry.
+      const connected = getTenantId(opts) ? [] : context.nodeRegistry.listConnected();
       const live = connected.find((n) => n.nodeId === id);
 
       if (!paired && !live) {

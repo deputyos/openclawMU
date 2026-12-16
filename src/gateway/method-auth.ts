@@ -47,16 +47,14 @@ const TENANT_ALLOWED_METHODS = new Set([
   "cron.status",
   "cron.runs",
   "cron.run",
-  // Skills management (tenant-isolated)
+  // Skills management (tenant-isolated). skills.install is not allowed:
+  // installers run on the gateway host, not in a tenant sandbox.
   "skills.status",
   "skills.bins",
-  "skills.install",
   "skills.update",
-  // Channels (tenant-isolated operations)
+  // Channels: status only. Channel accounts exist once per gateway, so
+  // channels.start/stop/logout stay operator-only.
   "channels.status",
-  "channels.start",
-  "channels.stop",
-  "channels.logout",
   // Voice wake (per-tenant)
   "voicewake.get",
   "voicewake.set",
@@ -73,9 +71,10 @@ const TENANT_ALLOWED_METHODS = new Set([
   "node.pair.reject",
   "node.pair.verify",
   "node.rename",
+  // node.list/node.describe only show the tenant's own pairing store.
+  // node.invoke is not allowed: connected nodes are not owned by a tenant.
   "node.list",
   "node.describe",
-  "node.invoke",
 ]);
 
 const APPROVAL_METHODS = new Set(["exec.approval.request", "exec.approval.resolve"]);
