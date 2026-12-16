@@ -17,13 +17,13 @@ function makeClient(params: {
 }
 
 describe("hasAuthorizedWsClientForIp", () => {
-  it("allows tenant-scoped websocket clients for canvas access", () => {
+  it("ignores tenant-scoped websocket clients for canvas access", () => {
     const clients = new Set<GatewayWsClient>([
       makeClient({ connId: "tenant-1", clientIp: "203.0.113.10", tenantId: "tenant-a" }),
     ]);
 
-    // Tenants are now allowed canvas access (resource isolation is a separate concern)
-    expect(hasAuthorizedWsClientForIp(clients, "203.0.113.10")).toBe(true);
+    // Canvas content is gateway-wide, so tenant clients never authorize an IP.
+    expect(hasAuthorizedWsClientForIp(clients, "203.0.113.10")).toBe(false);
   });
 
   it("accepts non-tenant websocket clients for canvas IP fallback", () => {

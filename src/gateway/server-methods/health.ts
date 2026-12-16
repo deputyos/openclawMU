@@ -8,7 +8,13 @@ import { formatForLog } from "../ws-log.js";
 const ADMIN_SCOPE = "operator.admin";
 
 export const healthHandlers: GatewayRequestHandlers = {
-  health: async ({ respond, context, params }) => {
+  health: async ({ respond, context, params, client }) => {
+    if (client?.tenantId) {
+      // OPENCLAWMU: the health snapshot describes the whole gateway (channels,
+      // agents, sessions); tenants only get liveness.
+      respond(true, { ok: true, ts: Date.now() }, undefined);
+      return;
+    }
     const { getHealthCache, refreshHealthSnapshot, logHealth } = context;
     const wantsProbe = params?.probe === true;
     const now = Date.now();

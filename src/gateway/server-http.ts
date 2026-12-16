@@ -103,8 +103,11 @@ export function hasAuthorizedWsClientForIp(
   clientIp: string,
 ): boolean {
   for (const client of clients) {
-    // OPENCLAWMU: Allow both tenant and non-tenant clients for canvas access.
-    // Note: Canvas resource isolation is not yet implemented - tenants may see global canvas data.
+    // OPENCLAWMU: canvas content is gateway-wide (not per tenant), so tenant
+    // websocket clients never satisfy the canvas IP fallback.
+    if (client.tenantId) {
+      continue;
+    }
     if (client.clientIp && client.clientIp === clientIp) {
       return true;
     }
@@ -134,12 +137,15 @@ async function authorizeCanvasRequest(params: {
       trustedProxies,
       rateLimiter,
     });
-    // OPENCLAWMU: Allow both tenant and non-tenant tokens for canvas access.
-    // Note: Canvas resource isolation is not yet implemented - tenants may see global canvas data.
-    if (authResult.ok) {
+    // OPENCLAWMU: canvas content is gateway-wide (not per tenant), so tenant
+    // tokens are refused for the canvas host and canvas websocket.
+    if (authResult.ok && authResult.method === "tenant-token") {
+      lastAuthFailure = { ok: false, reason: "tenant_canvas_not_allowed" };
+    } else if (authResult.ok) {
       return authResult;
+    } else {
+      lastAuthFailure = authResult;
     }
-    lastAuthFailure = authResult;
   }
 
   const clientIp = resolveGatewayClientIp({
