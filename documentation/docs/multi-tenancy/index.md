@@ -35,7 +35,7 @@ OpenClawMU extends OpenClaw with enterprise-grade multi-tenancy, allowing multip
 
 - **S3 Backend** — AWS S3, MinIO, GCS, and other S3-compatible storage.
 - **Security** — Path traversal protection in tar extraction.
-- **Metadata Tracking** — Backup history per tenant.
+- **Archive Format** — Plain `.tar.gz` of the tenant state directory; see [backups.md](backups.md).
 
 ## Quick start
 
