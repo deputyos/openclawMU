@@ -10,6 +10,8 @@ public enum ErrorCode: String, Codable, Sendable {
     case agentTimeout = "AGENT_TIMEOUT"
     case invalidRequest = "INVALID_REQUEST"
     case unavailable = "UNAVAILABLE"
+    case unauthorized = "UNAUTHORIZED"
+    case notFound = "NOT_FOUND"
 }
 
 public struct ConnectParams: Codable, Sendable {
