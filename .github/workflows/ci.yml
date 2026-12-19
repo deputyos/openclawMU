@@ -670,6 +670,9 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           accept-android-sdk-licenses: false
+          # The default ("tools platform-tools") fails on GitHub-hosted ubuntu images:
+          # the legacy "tools" package no longer exists for current cmdline-tools.
+          packages: platform-tools
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
