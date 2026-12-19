@@ -13,6 +13,9 @@ on:
       - Dockerfile.sandbox-common
       - scripts/sandbox-common-setup.sh
 
+permissions:
+  contents: read
+
 concurrency:
   group: sandbox-common-smoke-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true

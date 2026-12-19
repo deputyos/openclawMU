@@ -1,17 +1,12 @@
 name: Docker Release
 
+# Fork (deputyos/openclawMU): disabled on push/tag. Upstream publishes release images
+# from this workflow; in this fork every run failed because IMAGE_NAME
+# (github.repository = "deputyos/openclawMU") is not lowercase, which registry refs
+# require, and multi-arch image builds on every main push are not needed here.
+# Kept as manual-only; lowercase IMAGE_NAME before re-enabling.
 on:
-  push:
-    branches:
-      - main
-    tags:
-      - "v*"
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-      - "**/*.mdx"
-      - ".agents/**"
-      - "skills/**"
+  workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io

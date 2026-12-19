@@ -1,10 +1,13 @@
 name: Formal models (informational conformance)
 
+# Fork (deputyos/openclawMU): manual-only. This checks out upstream's external
+# formal-models repo (vignesh07/clawdbot-formal-models) and posts PR comments, which
+# fails here (the read-only fork token cannot comment) and tracks upstream, not this fork.
 on:
-  pull_request:
+  workflow_dispatch:
 
 concurrency:
-  group: formal-conformance-${{ github.event.pull_request.number || github.ref_name }}
+  group: formal-conformance-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
