@@ -1,10 +1,9 @@
 name: Labeler
 
+# Fork (deputyos/openclawMU): disabled. Upstream labeling bot: authenticates as
+# upstream's GitHub App (app-id 2729701, secret GH_APP_PRIVATE_KEY) which this org does
+# not have, and triggered on pull_request_target. Manual-only and skipped.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
-  issues:
-    types: [opened]
   workflow_dispatch:
     inputs:
       max_prs:
@@ -20,6 +19,7 @@ permissions: {}
 
 jobs:
   label:
+    if: false # upstream-only bot; see note at top
     permissions:
       contents: read
       pull-requests: write
@@ -196,7 +196,7 @@ jobs:
             }
 
   backfill-pr-labels:
-    if: github.event_name == 'workflow_dispatch'
+    if: false # upstream-only bot; see note at top (was: github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
       pull-requests: write
@@ -438,6 +438,7 @@ jobs:
             core.info(`Processed ${processed} pull requests.`);
 
   label-issues:
+    if: false # upstream-only bot; see note at top
     permissions:
       issues: write
     runs-on: ubuntu-latest

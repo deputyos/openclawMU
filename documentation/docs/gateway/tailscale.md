@@ -17,11 +17,11 @@ Configure `gateway.tailscale.mode`:
 
 ## Choosing a mode
 
-| Mode     | Reachable from           | Auth                                  |
-| -------- | ------------------------ | ------------------------------------- |
-| `off`    | localhost only           | Token / password                      |
-| `serve`  | tailnet members          | Tailscale identity (or password)      |
-| `funnel` | public internet (HTTPS)  | Password required                     |
+| Mode     | Reachable from          | Auth                             |
+| -------- | ----------------------- | -------------------------------- |
+| `off`    | localhost only          | Token / password                 |
+| `serve`  | tailnet members         | Tailscale identity (or password) |
+| `funnel` | public internet (HTTPS) | Password required                |
 
 ## See also
 

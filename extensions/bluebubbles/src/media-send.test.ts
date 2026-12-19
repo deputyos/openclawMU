@@ -227,7 +227,13 @@ describe("sendBlueBubblesMedia local-path hardening", () => {
   it("rejects relative mediaLocalRoots entries", async () => {
     const allowedRoot = await makeTempDir();
     const allowedFile = path.join(allowedRoot, "allowed.txt");
-    const relativeRoot = path.relative(process.cwd(), allowedRoot);
+    // On Windows, path.relative() across drives (e.g. tmp on C:, cwd on D:) returns an
+    // absolute path; fall back to a drive-less relative form so the entry stays relative.
+    const relativeFromCwd = path.relative(process.cwd(), allowedRoot);
+    const relativeRoot = path.isAbsolute(relativeFromCwd)
+      ? path.relative(path.parse(allowedRoot).root, allowedRoot)
+      : relativeFromCwd;
+    expect(path.isAbsolute(relativeRoot)).toBe(false);
     await fs.writeFile(allowedFile, "allowed", "utf8");
 
     await expect(

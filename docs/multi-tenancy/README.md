@@ -408,7 +408,7 @@ openclaw tenants backups demo --bucket my-backups
 openclaw tenants restore demo --bucket my-backups --key backups/demo/2026-02-08.tar.gz
 ```
 
-### Security
+### Backup Security
 
 - Path traversal protection in tar extraction
 - Symlink validation before extraction
@@ -418,7 +418,7 @@ openclaw tenants restore demo --bucket my-backups --key backups/demo/2026-02-08.
 
 Tenant tokens do not work with the OpenAI-compatible and OpenResponses HTTP endpoints yet.
 
-### Session Key Scoping
+### HTTP Session Key Scoping
 
 Tenant tokens are refused (403) on `/v1/chat/completions` and `/v1/responses`, as on `/tools/invoke`. These endpoints start agent runs, and agent runs are not yet isolated per tenant: they would use the operator's agent workspace, credentials, memory and tools. Use an operator token for these endpoints, and only on behalf of trusted users.
 
@@ -433,11 +433,11 @@ Session keys sent with an operator token are not changed.
 
 Control plane endpoints for programmatic tenant management.
 
-### Authentication
+### Internal API Authentication
 
 Set `gateway.controlPlaneToken` in config and pass via `X-Control-Plane-Token` header.
 
-### Endpoints
+### Internal API Endpoints
 
 | Method | Path                                      | Description             |
 | ------ | ----------------------------------------- | ----------------------- |

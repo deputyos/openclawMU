@@ -111,8 +111,11 @@ describe("tenant registry", () => {
     createTenant("globex", undefined, env);
     const dir = path.dirname(resolveTenantRegistryPath(env));
     expect(fs.readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
-    const mode = fs.statSync(resolveTenantRegistryPath(env)).mode & 0o777;
-    expect(mode).toBe(0o600);
+    // POSIX permission bits are not meaningful on Windows (stat reports 0o666).
+    if (process.platform !== "win32") {
+      const mode = fs.statSync(resolveTenantRegistryPath(env)).mode & 0o777;
+      expect(mode).toBe(0o600);
+    }
   });
 
   it("fails closed when the registry file is corrupt", () => {

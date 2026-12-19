@@ -4,17 +4,17 @@ A node is any process that advertises device-local capabilities to the Gateway a
 
 ## Node protocol (WebSocket)
 
-| Method                | Purpose                                |
-| --------------------- | -------------------------------------- |
-| `node.pair.request`   | Initiate pairing from the node side.   |
-| `node.pair.list`      | List pending pairings.                 |
-| `node.pair.approve`   | Approve a pending pairing.             |
-| `node.pair.reject`    | Reject a pending pairing.              |
-| `node.pair.verify`    | Verify a pairing token.                |
-| `node.rename`         | Rename a paired node.                  |
-| `node.list`           | List paired nodes.                     |
-| `node.describe`       | Get a node's capabilities + TCC map.   |
-| `node.invoke`         | Invoke a node action.                  |
+| Method              | Purpose                              |
+| ------------------- | ------------------------------------ |
+| `node.pair.request` | Initiate pairing from the node side. |
+| `node.pair.list`    | List pending pairings.               |
+| `node.pair.approve` | Approve a pending pairing.           |
+| `node.pair.reject`  | Reject a pending pairing.            |
+| `node.pair.verify`  | Verify a pairing token.              |
+| `node.rename`       | Rename a paired node.                |
+| `node.list`         | List paired nodes.                   |
+| `node.describe`     | Get a node's capabilities + TCC map. |
+| `node.invoke`       | Invoke a node action.                |
 
 In multi-tenant mode, all of these are scoped to the calling tenant. See [Multi-Tenancy](../multi-tenancy/index.md).
 

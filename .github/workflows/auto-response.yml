@@ -1,15 +1,16 @@
 name: Auto response
 
+# Fork (deputyos/openclawMU): disabled. This bot authenticates as upstream's GitHub App
+# (app-id 2729701, secret GH_APP_PRIVATE_KEY) which this org does not have, so every
+# issue event failed. It also used pull_request_target. Manual-only and skipped.
 on:
-  issues:
-    types: [opened, edited, labeled]
-  pull_request_target:
-    types: [labeled]
+  workflow_dispatch:
 
 permissions: {}
 
 jobs:
   auto-response:
+    if: false # upstream-only bot; see note at top
     permissions:
       issues: write
       pull-requests: write

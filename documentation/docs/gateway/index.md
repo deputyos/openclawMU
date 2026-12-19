@@ -6,9 +6,9 @@ The Gateway is the single control plane for OpenClaw: one always-on process for 
 
 - One always-on process for routing, control plane, and channel connections.
 - Single multiplexed port for:
-    - WebSocket control / RPC.
-    - HTTP APIs (OpenAI-compatible, Responses, tools invoke).
-    - Control UI and hooks.
+  - WebSocket control / RPC.
+  - HTTP APIs (OpenAI-compatible, Responses, tools invoke).
+  - Control UI and hooks.
 - Default bind mode: `loopback`.
 - Auth required by default (`gateway.auth.token` / `gateway.auth.password`, or `OPENCLAW_GATEWAY_TOKEN` / `OPENCLAW_GATEWAY_PASSWORD`).
 
