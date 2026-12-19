@@ -14,6 +14,7 @@ Default behavior on Telegram / WhatsApp / Signal / iMessage / Microsoft Teams / 
   ```
 
   The sender is then added to a local allowlist store.
+
 - Public inbound DMs require an explicit opt-in: set `dmPolicy="open"` and include `"*"` in the channel allowlist (`allowFrom`).
 
 ## Channel-specific keys

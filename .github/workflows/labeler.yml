@@ -196,8 +196,7 @@ jobs:
             }
 
   backfill-pr-labels:
-    if: false # upstream-only bot; see note at top
-    if: github.event_name == 'workflow_dispatch'
+    if: false # upstream-only bot; see note at top (was: github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
       pull-requests: write

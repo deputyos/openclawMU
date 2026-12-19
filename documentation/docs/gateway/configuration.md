@@ -24,21 +24,21 @@ Gateway configuration is keyed in `~/.openclaw/openclaw.json` (or `openclaw.json
 
 ## Auth
 
-| Setting                    | Description                                |
-| -------------------------- | ------------------------------------------ |
-| `gateway.auth.token`       | Static bearer token for the Gateway.       |
-| `gateway.auth.password`    | Shared password for password-mode auth.    |
-| `gateway.auth.mode`        | `token` / `password` / `tailscale` / etc.  |
-| `gateway.auth.allowTailscale` | Allow Tailscale identity-header auth.   |
+| Setting                       | Description                               |
+| ----------------------------- | ----------------------------------------- |
+| `gateway.auth.token`          | Static bearer token for the Gateway.      |
+| `gateway.auth.password`       | Shared password for password-mode auth.   |
+| `gateway.auth.mode`           | `token` / `password` / `tailscale` / etc. |
+| `gateway.auth.allowTailscale` | Allow Tailscale identity-header auth.     |
 
 Environment variables `OPENCLAW_GATEWAY_TOKEN` / `OPENCLAW_GATEWAY_PASSWORD` override file config.
 
 ## Bind and port
 
-| Setting              | Description                                          |
-| -------------------- | ---------------------------------------------------- |
-| `gateway.bind`       | `loopback` (default) or another bind mode.           |
-| `gateway.port`       | Default `18789`.                                     |
+| Setting                  | Description                                                 |
+| ------------------------ | ----------------------------------------------------------- |
+| `gateway.bind`           | `loopback` (default) or another bind mode.                  |
+| `gateway.port`           | Default `18789`.                                            |
 | `gateway.tailscale.mode` | `off` / `serve` / `funnel` (see [Tailscale](tailscale.md)). |
 
 When Tailscale Serve or Funnel is enabled, OpenClaw enforces `loopback` bind.
@@ -52,9 +52,9 @@ Gateway config reload watches the active config file (resolved from profile/stat
 ```json5
 {
   gateway: {
-    multiTenant: true,                // required for tenant tokens (default: false; trusted tenants only)
-    controlPlaneToken: "secret-token" // internal HTTP API auth
-  }
+    multiTenant: true, // required for tenant tokens (default: false; trusted tenants only)
+    controlPlaneToken: "secret-token", // internal HTTP API auth
+  },
 }
 ```
 

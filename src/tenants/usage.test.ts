@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  createEmptyUsageSnapshot,
-  getCurrentPeriod,
-  getQuotaResetTimestamp,
-} from "./usage.js";
+import { createEmptyUsageSnapshot, getCurrentPeriod, getQuotaResetTimestamp } from "./usage.js";
 
 describe("tenant usage UTC period and quota reset", () => {
   it("computes period and reset timestamp in UTC at month-end boundaries", () => {

@@ -34,9 +34,9 @@ The Gateway is the single source of truth for sessions, routing, and channel con
 
 - One always-on process for routing, control plane, and channel connections.
 - Single multiplexed port for:
-    - WebSocket control / RPC.
-    - HTTP APIs (OpenAI-compatible, Responses, tools invoke).
-    - Control UI and hooks.
+  - WebSocket control / RPC.
+  - HTTP APIs (OpenAI-compatible, Responses, tools invoke).
+  - Control UI and hooks.
 - Default bind mode: `loopback`.
 
 ## Agent (Pi)
