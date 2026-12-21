@@ -84,6 +84,12 @@ We are currently prioritizing:
 
 Check the [GitHub Issues](https://github.com/openclaw/openclaw/issues) for "good first issue" labels!
 
+## Releasing (OpenClawMU)
+
+1. Move the `[Unreleased]` entries in [CHANGELOG.md](CHANGELOG.md) into a new `## [X.Y.Z] - YYYY-MM-DD` section (for example `## [2026.12.20] - 2026-12-20`) and bump `version` in `package.json` to match.
+2. Tag the release commit `vX.Y.Z` and push the tag (`git tag vX.Y.Z && git push origin vX.Y.Z`).
+3. The release workflow publishes a GitHub Release with that changelog section as its notes. It fails if the section is missing.
+
 ## Report a Vulnerability
 
 We take security reports seriously. Report vulnerabilities directly to the repository where the issue lives:

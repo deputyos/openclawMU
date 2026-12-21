@@ -2,6 +2,30 @@
 
 Docs: https://docs.openclaw.ai
 
+## [Unreleased]
+
+OpenClawMU (multi-tenant fork) changes. The `## YYYY.M.D` sections below are carried over from upstream OpenClaw.
+
+### Added
+
+- Documentation of the per-tenant backup archive format. (#34)
+
+### Changed
+
+- Tenant mode is opt-in, and tenant token authentication is stricter.
+- CI runs on GitHub-hosted runners; workflows that only work upstream (Docker release, formal conformance, labeler, stale, auto-response) are manual-only.
+
+### Fixed
+
+- Tenant usage periods and quota resets are computed in UTC. (#23)
+
+### Security
+
+- Tenant tokens are refused on agent-run HTTP endpoints and on canvas, and broadcast events are filtered per tenant.
+- Gateway-wide channel, node and installer methods stay operator-only; tenant config overlays are allow-listed.
+- Tenant backups use operator-configured storage.
+- The bwrap sandbox starts from a minimal environment with an allow-listed terminal environment.
+
 ## 2026.2.15 (Unreleased)
 
 ### Changes

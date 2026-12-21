@@ -1,5 +1,11 @@
 # Security Policy
 
+## OpenClawMU (this fork)
+
+For issues in this repository, in particular the multi-tenant code listed in [FORK.md](FORK.md) (tenants, tenant auth, bwrap sandbox, terminal), report privately through GitHub: **[Report a vulnerability](https://github.com/deputyos/openclawMU/security/advisories/new)**. Issues that also affect upstream OpenClaw should be reported upstream as described below.
+
+## Upstream OpenClaw
+
 If you believe you've found a security issue in OpenClaw, please report it privately.
 
 ## Reporting
