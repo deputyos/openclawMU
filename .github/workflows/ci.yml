@@ -659,6 +659,10 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # Run the two Gradle jobs one after the other. Started together, both
+      # resolve the same dependency set from Maven Central at once and get
+      # rate-limited (HTTP 429).
+      max-parallel: 1
       matrix:
         include:
           - task: test
